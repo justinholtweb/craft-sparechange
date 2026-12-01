@@ -8,11 +8,20 @@ namespace justinholtweb\sparechange\gateways;
  * PayPal's webhook signature scheme, verified offline.
  *
  * PayPal signs `"<transmission id>|<transmission time>|<webhook id>|<crc32 of raw body>"` with
- * RSA-SHA256 and says where its certificate lives (`PAYPAL-CERT-URL`). The certificate is only
- * fetched from PayPal's own API hosts over HTTPS — a header naming anywhere else is refused
- * before any request is made, which is what stops an attacker pointing us at a certificate they
- * made themselves. The certificate's subject and validity dates are checked before its key is
- * used.
+ * RSA-SHA256 and says where its certificate lives (`PAYPAL-CERT-URL`). That header is
+ * attacker-controlled, so three independent things must hold before the certificate's key is
+ * trusted:
+ *
+ * 1. the URL is `https` on one of PayPal's API hosts exactly (no userinfo, no port), and the fetch
+ *    follows **no redirects** — so the bytes really came from PayPal over TLS;
+ * 2. the certificate **chains to a trusted CA** (the system bundle; intermediates from the same
+ *    PEM are used only as untrusted helpers), so a self-made certificate fails even if it were
+ *    somehow served;
+ * 3. its subject CN is PayPal's message-verification name and it is inside its validity dates.
+ *
+ * The default verification mode doesn't use any of this: it asks PayPal's own
+ * `verify-webhook-signature` API, which avoids certificate trust altogether. This class is the
+ * offline fallback.
  *
  * @author Justin Holt
  * @since 5.0.0
@@ -45,9 +54,10 @@ class PayPalSignature
     /**
      * @throws WebhookVerificationException
      */
-    public static function verify(string $message, string $signatureBase64, string $certPem, ?int $now = null): void
+    public static function verify(string $message, string $signatureBase64, string $certPem, ?int $now = null, ?string $caFile = null): void
     {
-        $cert = @openssl_x509_read($certPem);
+        $pems = self::splitPem($certPem);
+        $cert = $pems !== [] ? @openssl_x509_read($pems[0]) : false;
 
         if ($cert === false) {
             throw new WebhookVerificationException('PayPal certificate could not be read.');
@@ -64,6 +74,8 @@ class PayPalSignature
             throw new WebhookVerificationException('PayPal certificate is not currently valid.');
         }
 
+        self::assertChain($cert, array_slice($pems, 1), $caFile ?? self::systemCaFile());
+
         $key = openssl_pkey_get_public($cert);
         $signature = base64_decode($signatureBase64, true);
 
@@ -74,5 +86,64 @@ class PayPalSignature
         if (openssl_verify($message, $signature, $key, OPENSSL_ALGO_SHA256) !== 1) {
             throw new WebhookVerificationException('Signature does not match.');
         }
+    }
+
+    /**
+     * The certificate must chain to a trusted root. Intermediates shipped in the same PEM help
+     * build the chain but are never trusted themselves.
+     *
+     * @param string[] $intermediates
+     * @throws WebhookVerificationException
+     */
+    public static function assertChain(\OpenSSLCertificate $cert, array $intermediates, ?string $caFile): void
+    {
+        if ($caFile === null || !is_file($caFile)) {
+            throw new WebhookVerificationException('No CA bundle to verify the PayPal certificate against.', 503);
+        }
+
+        $untrusted = null;
+
+        if ($intermediates !== []) {
+            $untrusted = tempnam(sys_get_temp_dir(), 'scpp');
+            file_put_contents((string)$untrusted, implode("\n", $intermediates));
+        }
+
+        try {
+            $ok = $untrusted !== null
+                ? openssl_x509_checkpurpose($cert, X509_PURPOSE_ANY, [$caFile], $untrusted)
+                : openssl_x509_checkpurpose($cert, X509_PURPOSE_ANY, [$caFile]);
+        } finally {
+            if ($untrusted !== null) {
+                @unlink($untrusted);
+            }
+        }
+
+        if ($ok !== true) {
+            throw new WebhookVerificationException('PayPal certificate does not chain to a trusted CA.');
+        }
+    }
+
+    /** The system CA bundle (Composer's CaBundle when present, else OpenSSL's default). */
+    public static function systemCaFile(): ?string
+    {
+        if (class_exists(\Composer\CaBundle\CaBundle::class)) {
+            return \Composer\CaBundle\CaBundle::getSystemCaRootBundlePath();
+        }
+
+        $file = openssl_get_cert_locations()['default_cert_file'] ?? null;
+
+        return is_string($file) && is_file($file) ? $file : null;
+    }
+
+    /**
+     * Each certificate in a PEM bundle, leaf first.
+     *
+     * @return string[]
+     */
+    public static function splitPem(string $pem): array
+    {
+        preg_match_all('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', $pem, $m);
+
+        return $m[0];
     }
 }

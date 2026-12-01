@@ -45,6 +45,12 @@ class PayPal extends BaseGateway
     public const LIVE_API = 'https://api-m.paypal.com/';
     public const SANDBOX_API = 'https://api-m.sandbox.paypal.com/';
 
+    /**
+     * CA bundle for certificate-mode verification. Null = the system bundle. Code-only (the test
+     * suite points it at its own CA); never read from a request or a setting.
+     */
+    public ?string $caFile = null;
+
     /** @var array<string,string> mode => access token, for the life of the request */
     private array $_tokens = [];
 
@@ -264,8 +270,19 @@ class PayPal extends BaseGateway
             throw new WebhookVerificationException('Unsupported PayPal signature algorithm.');
         }
 
+        // In both modes: a delivery naming a certificate anywhere but PayPal is not PayPal's.
         if (!PayPalSignature::isAllowedCertUrl($certUrl)) {
             throw new WebhookVerificationException('PayPal certificate URL is not on a PayPal host.');
+        }
+
+        $payload = json_decode($body, true);
+
+        if (!is_array($payload) || !isset($payload['id'], $payload['event_type'])) {
+            throw new WebhookVerificationException('Not a PayPal event.');
+        }
+
+        if ($this->settings()->paypalWebhookVerification !== Settings::PAYPAL_VERIFY_CERTIFICATE) {
+            return $this->verifyWithApi($ids, $headers, $payload);
         }
 
         $cert = $this->certificate($certUrl);
@@ -273,22 +290,66 @@ class PayPal extends BaseGateway
 
         foreach ($ids as $mode => $webhookId) {
             try {
-                PayPalSignature::verify(PayPalSignature::message($transmissionId, $time, $webhookId, $body), $signature, $cert);
+                PayPalSignature::verify(PayPalSignature::message($transmissionId, $time, $webhookId, $body), $signature, $cert, null, $this->caFile);
             } catch (WebhookVerificationException $e) {
                 $last = $e;
                 continue;
-            }
-
-            $payload = json_decode($body, true);
-
-            if (!is_array($payload) || !isset($payload['id'], $payload['event_type'])) {
-                throw new WebhookVerificationException('Signed, but not a PayPal event.');
             }
 
             return ['payload' => $payload, 'testMode' => $mode === 'test'];
         }
 
         throw $last ?? new WebhookVerificationException('Signature does not match.');
+    }
+
+    /**
+     * Asks PayPal whether it sent this delivery (`POST /v1/notifications/verify-webhook-signature`)
+     * with each configured mode's own credentials and webhook id. Only `SUCCESS` passes; an
+     * unreachable PayPal is a 503 so the delivery is retried rather than accepted.
+     *
+     * @param array<string,string> $ids mode => webhook id
+     * @param array<string,string> $headers
+     * @return array{payload:array<string,mixed>,testMode:bool}
+     * @throws WebhookVerificationException
+     */
+    private function verifyWithApi(array $ids, array $headers, array $payload): array
+    {
+        $reachable = false;
+
+        foreach ($ids as $mode => $webhookId) {
+            $testMode = $mode === 'test';
+
+            if (!$this->isConfigured($testMode)) {
+                continue;
+            }
+
+            try {
+                $result = $this->request('POST', 'v1/notifications/verify-webhook-signature', [
+                    'auth_algo' => $headers['paypal-auth-algo'] ?? 'SHA256withRSA',
+                    'cert_url' => $headers['paypal-cert-url'] ?? '',
+                    'transmission_id' => $headers['paypal-transmission-id'] ?? '',
+                    'transmission_sig' => $headers['paypal-transmission-sig'] ?? '',
+                    'transmission_time' => $headers['paypal-transmission-time'] ?? '',
+                    'webhook_id' => $webhookId,
+                    'webhook_event' => $payload,
+                ], $testMode);
+            } catch (GatewayHttpException $e) {
+                Craft::warning('PayPal signature check failed to run: ' . $e->getMessage(), 'spare-change');
+                continue;
+            }
+
+            $reachable = true;
+
+            if (($result['verification_status'] ?? '') === 'SUCCESS') {
+                return ['payload' => $payload, 'testMode' => $testMode];
+            }
+        }
+
+        if (!$reachable) {
+            throw new WebhookVerificationException('PayPal could not be asked to verify this webhook.', 503);
+        }
+
+        throw new WebhookVerificationException('PayPal says the signature does not match.');
     }
 
     public function getWebhookEventId(array $payload): ?string
@@ -616,9 +677,10 @@ class PayPal extends BaseGateway
             return $cached;
         }
 
+        // The transport follows no redirects, so a 3xx can't move this fetch off PayPal's host.
         $response = $this->transport()->request('GET', $url);
 
-        if (!$response->isOk() || !str_contains($response->body, 'BEGIN CERTIFICATE')) {
+        if ($response->status !== 200 || !str_contains($response->body, 'BEGIN CERTIFICATE')) {
             throw new WebhookVerificationException('Could not fetch the PayPal certificate.');
         }
 

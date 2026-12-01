@@ -18,7 +18,7 @@ class GuzzleTransport implements TransportInterface
 {
     public function request(string $method, string $url, array $options = []): HttpResponse
     {
-        $guzzle = ['http_errors' => false, 'timeout' => 30, 'connect_timeout' => 10, 'headers' => $options['headers'] ?? []];
+        $guzzle = ['http_errors' => false, 'allow_redirects' => false, 'verify' => true, 'timeout' => 30, 'connect_timeout' => 10, 'headers' => $options['headers'] ?? []];
 
         if (isset($options['form'])) {
             // Stripe wants nested params bracketed (`metadata[key]=v`), which http_build_query does.

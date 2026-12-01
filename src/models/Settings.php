@@ -29,6 +29,9 @@ class Settings extends Model
     public const STRIPE_CHECKOUT = 'checkout';
     public const STRIPE_ELEMENTS = 'elements';
 
+    public const PAYPAL_VERIFY_API = 'api';
+    public const PAYPAL_VERIFY_CERTIFICATE = 'certificate';
+
     public const ON_USER_DELETE_ANONYMIZE = 'anonymize';
     public const ON_USER_DELETE_DETACH = 'detach';
 
@@ -88,6 +91,12 @@ class Settings extends Model
     public string $paypalSandboxSecret = '$PAYPAL_SANDBOX_SECRET';
     public string $paypalSandboxWebhookId = '$PAYPAL_SANDBOX_WEBHOOK_ID';
     public string $paypalBrandName = '';
+    /**
+     * How PayPal webhooks are verified: `api` asks PayPal's verify-webhook-signature endpoint
+     * (no certificate trust needed); `certificate` verifies offline against PayPal's certificate,
+     * fetched without redirects from PayPal's hosts and chained to a trusted CA.
+     */
+    public string $paypalWebhookVerification = self::PAYPAL_VERIFY_API;
     public int $paypalFeePercent = 349;
     public int $paypalFeeFixed = 49;
 
@@ -237,6 +246,7 @@ class Settings extends Model
         return [
             [['baseCurrency'], 'match', 'pattern' => '/^[A-Za-z]{3}$/'],
             [['stripeMode'], 'in', 'range' => [self::STRIPE_CHECKOUT, self::STRIPE_ELEMENTS]],
+            [['paypalWebhookVerification'], 'in', 'range' => [self::PAYPAL_VERIFY_API, self::PAYPAL_VERIFY_CERTIFICATE]],
             [['onUserDelete'], 'in', 'range' => [self::ON_USER_DELETE_ANONYMIZE, self::ON_USER_DELETE_DETACH]],
             [['stripeFeePercent', 'paypalFeePercent'], 'integer', 'min' => 0, 'max' => 5000],
             [['stripeFeeFixed', 'paypalFeeFixed', 'rateLimit', 'minSubmitSeconds', 'cardTestingThreshold'], 'integer', 'min' => 0],

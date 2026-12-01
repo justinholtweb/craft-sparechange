@@ -36,6 +36,9 @@ class Forms extends Component
     /** @var DonationForm[]|null */
     private ?array $_forms = null;
 
+    /** @var DonationForm[] Registered in code with {@see register()}, keyed by handle. */
+    private array $_runtime = [];
+
     // Public Methods
     // =========================================================================
 
@@ -60,6 +63,10 @@ class Forms extends Component
             $form = new DonationForm();
             $form->setAttributes($data, false);
             $form->uid = (string)$uid;
+            $forms[] = $form;
+        }
+
+        foreach ($this->_runtime as $form) {
             $forms[] = $form;
         }
 
@@ -127,6 +134,17 @@ class Forms extends Component
         ]);
 
         $this->saveForm($form, false);
+    }
+
+    /**
+     * Defines a form in code rather than project config — for a module that ships its own, or a
+     * test suite that must not take the project-config lock. Lives for the request only.
+     */
+    public function register(DonationForm $form): void
+    {
+        $form->uid ??= StringHelper::UUID();
+        $this->_runtime[$form->handle] = $form;
+        $this->_forms = null;
     }
 
     public function reset(): void

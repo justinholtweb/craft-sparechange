@@ -29,6 +29,9 @@ class Funds extends Component
     /** @var Fund[]|null */
     private ?array $_funds = null;
 
+    /** @var Fund[] Registered in code with {@see register()}, keyed by handle. */
+    private array $_runtime = [];
+
     // Public Methods
     // =========================================================================
 
@@ -50,6 +53,10 @@ class Funds extends Component
                 $fund->uid = (string)$uid;
                 $funds[] = $fund;
             }
+        }
+
+        foreach ($this->_runtime as $fund) {
+            $funds[] = $fund;
         }
 
         usort($funds, static fn(Fund $a, Fund $b) => [$a->sortOrder, $a->name] <=> [$b->sortOrder, $b->name]);
@@ -104,6 +111,17 @@ class Funds extends Component
         $this->_funds = null;
 
         return true;
+    }
+
+    /**
+     * Defines a fund in code rather than project config — for a module that ships its own, or a
+     * test suite that must not take the project-config lock. Lives for the request only.
+     */
+    public function register(Fund $fund): void
+    {
+        $fund->uid ??= StringHelper::UUID();
+        $this->_runtime[$fund->handle] = $fund;
+        $this->_funds = null;
     }
 
     public function reset(): void

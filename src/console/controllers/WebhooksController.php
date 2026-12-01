@@ -21,13 +21,13 @@ class WebhooksController extends Controller
     public ?string $status = null;
 
     /** @var int|null Retry only this row. */
-    public ?int $id = null;
+    public ?int $webhook = null;
 
     public function options($actionID): array
     {
         return array_merge(parent::options($actionID), match ($actionID) {
             'list' => ['status'],
-            'retry' => ['id'],
+            'retry' => ['webhook'],
             default => [],
         });
     }
@@ -53,7 +53,7 @@ class WebhooksController extends Controller
     /** Re-processes failed deliveries (and ones stuck mid-processing). */
     public function actionRetry(): int
     {
-        $ok = Plugin::getInstance()->webhooks->retry($this->id);
+        $ok = Plugin::getInstance()->webhooks->retry($this->webhook);
         $this->stdout("$ok processed.\n", Console::FG_GREEN);
 
         return ExitCode::OK;

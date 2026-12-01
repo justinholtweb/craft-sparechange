@@ -129,7 +129,7 @@ class Portal extends Component
 
         $donor = Donor::find()->id((int)$row['donorId'])->anonymized(false)->one();
 
-        if ($donor !== null) {
+        if ($donor !== null && !Craft::$app->getRequest()->getIsConsoleRequest()) {
             Craft::$app->getSession()->set(self::SESSION_KEY, (int)$donor->id);
         }
 
