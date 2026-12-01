@@ -1,0 +1,33 @@
+{% extends 'spare-change/settings/_layout' %}
+{% import '_includes/forms' as forms %}
+
+{% block content %}
+    {{ actionInput('spare-change/settings/save') }}
+    {{ redirectInput('spare-change/settings/receipts') }}
+
+    <h2>{{ 'Your organization'|t('spare-change') }}</h2>
+    {{ forms.textField({ label: 'Name'|t('spare-change'), id: 'organizationName', name: 'settings[organizationName]', value: settings.organizationName, placeholder: craft.app.systemName, disabled: readOnly }) }}
+    {{ forms.textareaField({ label: 'Address'|t('spare-change'), id: 'organizationAddress', name: 'settings[organizationAddress]', value: settings.organizationAddress, rows: 3, disabled: readOnly }) }}
+    {{ forms.textField({ label: 'Tax ID'|t('spare-change'), instructions: 'EIN, registered charity number or similar. Printed on receipts and statements.'|t('spare-change'), id: 'organizationTaxId', name: 'settings[organizationTaxId]', value: settings.organizationTaxId, disabled: readOnly }) }}
+
+    <hr>
+    <h2>{{ 'Receipt numbers'|t('spare-change') }}</h2>
+    <p class="light">{{ 'A number is given only when money actually arrives, so the sequence has no gaps. Test donations use a separate TEST- sequence.'|t('spare-change') }}</p>
+    <div class="flex">
+        {{ forms.textField({ label: 'Prefix'|t('spare-change'), id: 'receiptPrefix', name: 'settings[receiptPrefix]', value: settings.receiptPrefix, errors: settings.getErrors('receiptPrefix'), code: true, size: 8, disabled: readOnly }) }}
+        {{ forms.textField({ label: 'Digits'|t('spare-change'), id: 'receiptPadding', name: 'settings[receiptPadding]', value: settings.receiptPadding, type: 'number', min: 1, max: 12, size: 4, disabled: readOnly }) }}
+        {{ forms.lightswitchField({ label: 'Restart every year'|t('spare-change'), id: 'receiptYearly', name: 'settings[receiptYearly]', on: settings.receiptYearly, disabled: readOnly }) }}
+    </div>
+    <p class="light">{{ 'Example: {example}'|t('spare-change', { example: settings.receiptPrefix ~ (settings.receiptYearly ? now|date('Y') ~ '-' : '') ~ '1'|pad(settings.receiptPadding, '0', 'left') }) }}</p>
+    {{ forms.textareaField({ label: 'Receipt footer'|t('spare-change'), instructions: 'Your tax-deductibility statement.'|t('spare-change'), id: 'receiptFooter', name: 'settings[receiptFooter]', value: settings.receiptFooter, rows: 3, disabled: readOnly }) }}
+
+    <hr>
+    <h2>{{ 'Email'|t('spare-change') }}</h2>
+    <p class="light">{{ 'Reword the letters themselves in Utilities → System Messages.'|t('spare-change') }}</p>
+    {{ forms.lightswitchField({ label: 'Email receipts to donors'|t('spare-change'), id: 'sendReceipts', name: 'settings[sendReceipts]', on: settings.sendReceipts, disabled: readOnly }) }}
+    {% if isPro %}
+        {{ forms.lightswitchField({ label: 'Send tribute cards'|t('spare-change'), id: 'sendTributeCards', name: 'settings[sendTributeCards]', on: settings.sendTributeCards, disabled: readOnly }) }}
+    {% endif %}
+    {{ forms.textField({ label: 'Tell these people about every donation'|t('spare-change'), instructions: 'Comma-separated email addresses.'|t('spare-change'), id: 'notifyEmails', name: 'settings[notifyEmails]', value: settings.notifyEmails, errors: settings.getErrors('notifyEmails'), disabled: readOnly }) }}
+    {{ forms.lightswitchField({ label: 'Send email from the queue'|t('spare-change'), instructions: 'Recommended: webhooks answer at once and the mail goes out a moment later.'|t('spare-change'), id: 'queueEmails', name: 'settings[queueEmails]', on: settings.queueEmails, disabled: readOnly }) }}
+{% endblock %}

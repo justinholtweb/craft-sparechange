@@ -1,0 +1,62 @@
+{#
+ # Thank-you page. Variables: donation, gateway, instructions, organization, statusUrl, printUrl,
+ # subscription.
+ #
+ # While a payment is confirming the page polls statusUrl and reloads when it settles. Nothing
+ # here marks a donation paid; only the gateway's verified answer does.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ 'Thank you'|t('spare-change') }} · {{ craft.app.sites.currentSite.name }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    {% set status = donation.paymentStatus %}
+    {% set campaign = donation.getCampaign() %}
+    <div class="sc-page sc-narrow">
+        <div class="sc-card">
+            {% if donation.testMode %}<p class="sc-notice sc-notice--test">{{ 'This was a test donation. No money moved.'|t('spare-change') }}</p>{% endif %}
+
+            {% if donation.getIsPaid() %}
+                <h1>{{ 'Thank you, {name}!'|t('spare-change', { name: donation.firstName ?: 'friend'|t('spare-change') }) }}</h1>
+                <p>{{ 'Your gift of {amount} has been received{campaign}.'|t('spare-change', {
+                    amount: donation.getTotalFormatted(),
+                    campaign: campaign ? ' ' ~ 'for {title}'|t('spare-change', { title: campaign.title }) : '',
+                }) }}</p>
+                {% if subscription %}
+                    <p>{{ 'It will repeat {frequency}. You can manage it from your donor portal.'|t('spare-change', { frequency: subscription.getFrequencyLabel()|lower }) }}</p>
+                {% endif %}
+                <p class="sc-muted">{{ 'A receipt is on its way to {email}.'|t('spare-change', { email: donation.email }) }}</p>
+                <div class="sc-receipt">
+                    <dl>
+                        <dt>{{ 'Receipt'|t('spare-change') }}</dt><dd>{{ donation.receiptNumber }}</dd>
+                        <dt>{{ 'Date'|t('spare-change') }}</dt><dd>{{ donation.paidAt|date('long') }}</dd>
+                        <dt>{{ 'Amount'|t('spare-change') }}</dt><dd>{{ donation.getTotalFormatted() }}</dd>
+                        {% if donation.getFundName() %}<dt>{{ 'Fund'|t('spare-change') }}</dt><dd>{{ donation.getFundName() }}</dd>{% endif %}
+                        {% if donation.getTributeLabel() %}<dt>{{ 'Dedication'|t('spare-change') }}</dt><dd>{{ donation.getTributeLabel() }}</dd>{% endif %}
+                    </dl>
+                </div>
+                <div class="sc-actions sc-no-print">
+                    <a class="sc-button sc-button--quiet" href="{{ printUrl }}">{{ 'Printable receipt'|t('spare-change') }}</a>
+                    {% if campaign and campaign.url %}<a class="sc-button sc-button--quiet" href="{{ campaign.url }}">{{ 'Back to the campaign'|t('spare-change') }}</a>{% endif %}
+                </div>
+            {% elseif status == 'refunded' %}
+                <h1>{{ 'This donation was refunded'|t('spare-change') }}</h1>
+                <p>{{ 'Receipt {number} has been voided.'|t('spare-change', { number: donation.receiptNumber }) }}</p>
+            {% elseif status in ['failed', 'abandoned'] %}
+                <h1>{{ 'Your payment didn’t go through'|t('spare-change') }}</h1>
+                <p>{{ 'Nothing was charged. You’re welcome to try again.'|t('spare-change') }}</p>
+                {% if campaign and campaign.url %}<p><a class="sc-button" href="{{ campaign.url }}">{{ 'Try again'|t('spare-change') }}</a></p>{% endif %}
+            {% elseif gateway and gateway.isOffline() %}
+                <h1>{{ 'Thank you for your pledge'|t('spare-change') }}</h1>
+                <p>{{ 'Your reference is {reference}. We’ll send your receipt as soon as your gift arrives.'|t('spare-change', { reference: donation.reference }) }}</p>
+                {% if instructions %}<div class="sc-notice">{{ instructions|nl2br }}</div>{% endif %}
+            {% else %}
+                <h1>{{ 'Thank you!'|t('spare-change') }}</h1>
+                <div data-sc-status="{{ statusUrl }}">
+                    <p>{{ 'We’re confirming your payment with {gateway}. This page will update by itself.'|t('spare-change', { gateway: donation.getGatewayName() }) }}</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

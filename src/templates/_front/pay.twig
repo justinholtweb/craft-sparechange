@@ -1,0 +1,21 @@
+{#
+ # Completes a Payment Element donation for browsers that posted the form without the inline
+ # script. Variables: donation, clientSecret, stripe, returnUrl.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ 'Complete your donation'|t('spare-change') }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    <div class="sc-page sc-narrow">
+        <div class="sc-card" data-sc-pay data-sc-key="{{ stripe.publishableKey ?? '' }}" data-sc-secret="{{ clientSecret }}" data-sc-return="{{ returnUrl }}">
+            <h1>{{ 'Complete your donation'|t('spare-change') }}</h1>
+            <p>{{ '{amount} to {org}'|t('spare-change', { amount: donation.getTotalFormatted(), org: settings.organizationName ?: craft.app.sites.currentSite.name }) }}</p>
+            <div class="sc-payment-element" data-sc-payment-element hidden></div>
+            <p class="sc-error" data-sc-error role="alert" hidden></p>
+            <button type="button" class="sc-button" data-sc-confirm hidden>{{ 'Confirm donation'|t('spare-change') }}</button>
+            <noscript><p class="sc-error">{{ 'Card payments need JavaScript turned on.'|t('spare-change') }}</p></noscript>
+        </div>
+    </div>
+{% endblock %}

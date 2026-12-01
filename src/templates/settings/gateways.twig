@@ -1,0 +1,96 @@
+{% extends 'spare-change/settings/_layout' %}
+{% import '_includes/forms' as forms %}
+
+{% macro envField(label, name, value, instructions) %}
+    {% import '_includes/forms' as forms %}
+    {{ forms.autosuggestField({
+        label: label,
+        instructions: instructions ?? null,
+        id: name,
+        name: 'settings[' ~ name ~ ']',
+        value: value,
+        suggestEnvVars: true,
+        placeholder: '$' ~ name|replace('/([A-Z])/', '_$1')|upper,
+    }) }}
+{% endmacro %}
+
+{% block content %}
+    {{ actionInput('spare-change/settings/save') }}
+    {{ redirectInput('spare-change/settings/gateways') }}
+
+    <p class="light">{{ 'Enter credentials as environment variables (for example $STRIPE_SECRET_KEY) so live keys never land in project config. Currently in {mode} mode.'|t('spare-change', { mode: testMode ? 'test'|t('spare-change') : 'live'|t('spare-change') }) }}</p>
+
+    {# ---------------------------------------------------------------- Stripe #}
+    <div class="pane">
+        <h2>Stripe {% if gateways.stripe.isConfigured(testMode) %}<span class="status-label green"><span class="status green"></span><span class="status-label-text">{{ 'Ready'|t('spare-change') }}</span></span>{% endif %}</h2>
+        {{ forms.lightswitchField({ label: 'Take card payments with Stripe'|t('spare-change'), id: 'stripeEnabled', name: 'settings[stripeEnabled]', on: settings.stripeEnabled, disabled: readOnly }) }}
+        {{ forms.selectField({
+            label: 'Payment page'|t('spare-change'),
+            instructions: 'Checkout sends the donor to a Stripe-hosted page and works without JavaScript. The Payment Element embeds the card form in yours.'|t('spare-change'),
+            id: 'stripeMode', name: 'settings[stripeMode]', value: settings.stripeMode,
+            options: [{ label: 'Stripe Checkout'|t('spare-change'), value: 'checkout' }, { label: 'Payment Element (embedded)'|t('spare-change'), value: 'elements' }],
+            disabled: readOnly,
+        }) }}
+        <div class="flex">
+            {{ _self.envField('Live publishable key'|t('spare-change'), 'stripePublishableKey', settings.stripePublishableKey) }}
+            {{ _self.envField('Live secret key'|t('spare-change'), 'stripeSecretKey', settings.stripeSecretKey) }}
+            {{ _self.envField('Live webhook signing secret'|t('spare-change'), 'stripeWebhookSecret', settings.stripeWebhookSecret) }}
+        </div>
+        <div class="flex">
+            {{ _self.envField('Test publishable key'|t('spare-change'), 'stripeTestPublishableKey', settings.stripeTestPublishableKey) }}
+            {{ _self.envField('Test secret key'|t('spare-change'), 'stripeTestSecretKey', settings.stripeTestSecretKey) }}
+            {{ _self.envField('Test webhook signing secret'|t('spare-change'), 'stripeTestWebhookSecret', settings.stripeTestWebhookSecret) }}
+        </div>
+        {{ forms.copyTextField({
+            label: 'Webhook endpoint'|t('spare-change'),
+            instructions: 'Add this endpoint in Stripe (Developers → Webhooks) with these events: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, payment_intent.succeeded, payment_intent.processing, payment_intent.payment_failed, charge.refunded, charge.dispute.created, charge.dispute.closed, invoice.paid, invoice.payment_failed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted.'|t('spare-change'),
+            id: 'stripeWebhookUrl', value: webhookUrls.stripe,
+        }) }}
+        <div class="flex">
+            {{ forms.textField({ label: 'Fee recovery rate (basis points)'|t('spare-change'), instructions: '290 = 2.9%'|t('spare-change'), id: 'stripeFeePercent', name: 'settings[stripeFeePercent]', value: settings.stripeFeePercent, type: 'number', min: 0, size: 6, disabled: readOnly }) }}
+            {{ forms.textField({ label: 'Fee recovery fixed part (cents)'|t('spare-change'), id: 'stripeFeeFixed', name: 'settings[stripeFeeFixed]', value: settings.stripeFeeFixed, type: 'number', min: 0, size: 6, disabled: readOnly }) }}
+        </div>
+    </div>
+
+    {# ---------------------------------------------------------------- PayPal #}
+    <div class="pane">
+        <h2>PayPal {% if gateways.paypal.isConfigured(testMode) %}<span class="status-label green"><span class="status green"></span><span class="status-label-text">{{ 'Ready'|t('spare-change') }}</span></span>{% endif %}</h2>
+        {{ forms.lightswitchField({ label: 'Take payments with PayPal'|t('spare-change'), id: 'paypalEnabled', name: 'settings[paypalEnabled]', on: settings.paypalEnabled, disabled: readOnly }) }}
+        <div class="flex">
+            {{ _self.envField('Live client ID'|t('spare-change'), 'paypalClientId', settings.paypalClientId) }}
+            {{ _self.envField('Live secret'|t('spare-change'), 'paypalSecret', settings.paypalSecret) }}
+            {{ _self.envField('Live webhook ID'|t('spare-change'), 'paypalWebhookId', settings.paypalWebhookId) }}
+        </div>
+        <div class="flex">
+            {{ _self.envField('Sandbox client ID'|t('spare-change'), 'paypalSandboxClientId', settings.paypalSandboxClientId) }}
+            {{ _self.envField('Sandbox secret'|t('spare-change'), 'paypalSandboxSecret', settings.paypalSandboxSecret) }}
+            {{ _self.envField('Sandbox webhook ID'|t('spare-change'), 'paypalSandboxWebhookId', settings.paypalSandboxWebhookId) }}
+        </div>
+        {{ forms.textField({ label: 'Brand name on PayPal’s page'|t('spare-change'), id: 'paypalBrandName', name: 'settings[paypalBrandName]', value: settings.paypalBrandName, disabled: readOnly }) }}
+        {{ forms.copyTextField({
+            label: 'Webhook endpoint'|t('spare-change'),
+            instructions: 'Add this webhook in your PayPal app with: PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.PENDING, PAYMENT.CAPTURE.DENIED, PAYMENT.CAPTURE.REFUNDED, PAYMENT.SALE.COMPLETED, PAYMENT.SALE.REFUNDED, BILLING.SUBSCRIPTION.ACTIVATED, BILLING.SUBSCRIPTION.CANCELLED, BILLING.SUBSCRIPTION.SUSPENDED, BILLING.SUBSCRIPTION.EXPIRED, BILLING.SUBSCRIPTION.PAYMENT.FAILED. Then paste its webhook ID above.'|t('spare-change'),
+            id: 'paypalWebhookUrl', value: webhookUrls.paypal,
+        }) }}
+        <div class="flex">
+            {{ forms.textField({ label: 'Fee recovery rate (basis points)'|t('spare-change'), id: 'paypalFeePercent', name: 'settings[paypalFeePercent]', value: settings.paypalFeePercent, type: 'number', min: 0, size: 6, disabled: readOnly }) }}
+            {{ forms.textField({ label: 'Fee recovery fixed part (cents)'|t('spare-change'), id: 'paypalFeeFixed', name: 'settings[paypalFeeFixed]', value: settings.paypalFeeFixed, type: 'number', min: 0, size: 6, disabled: readOnly }) }}
+        </div>
+    </div>
+
+    {# ---------------------------------------------------------------- Offline #}
+    <div class="pane">
+        <h2>{{ 'Offline'|t('spare-change') }}</h2>
+        {{ forms.lightswitchField({ label: 'Accept pledges paid by check or transfer'|t('spare-change'), instructions: 'They stay pending until someone marks them received.'|t('spare-change'), id: 'offlineEnabled', name: 'settings[offlineEnabled]', on: settings.offlineEnabled, disabled: readOnly }) }}
+        {{ forms.textField({ label: 'Label on the form'|t('spare-change'), id: 'offlineLabel', name: 'settings[offlineLabel]', value: settings.offlineLabel, disabled: readOnly }) }}
+        {{ forms.textareaField({ label: 'Instructions'|t('spare-change'), id: 'offlineInstructions', name: 'settings[offlineInstructions]', value: settings.offlineInstructions, rows: 4, disabled: readOnly }) }}
+    </div>
+
+    {% set extra = gateways|filter((g, h) => h not in ['stripe', 'paypal', 'offline']) %}
+    {% if extra|length %}
+        <div class="pane">
+            <h2>{{ 'Other gateways'|t('spare-change') }}</h2>
+            <ul>{% for handle, gateway in extra %}<li>{{ gateway.getName() }} <code>{{ handle }}</code></li>{% endfor %}</ul>
+        </div>
+    {% endif %}
+{% endblock %}

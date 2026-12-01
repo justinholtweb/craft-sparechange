@@ -1,0 +1,27 @@
+{#
+ # A campaign's progress bar. Variables: campaign.
+ #}
+{% set goal = campaign.getGoal() %}
+<div class="sc-progress">
+    {% if goal > 0 %}
+        <div class="sc-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ campaign.getPercent() }}" aria-label="{{ 'Progress towards the goal'|t('spare-change') }}">
+            <span class="sc-progress__fill" style="width: {{ campaign.getPercent() }}%"></span>
+        </div>
+    {% endif %}
+    <div class="sc-progress__stats">
+        <span>
+            <span class="sc-progress__raised">{{ campaign.getRaised() }}</span>
+            {% if goal > 0 and campaign.goalType == 'amount' %}
+                <span class="sc-muted">{{ 'raised of {goal}'|t('spare-change', { goal: campaign.getGoalLabel() }) }}</span>
+            {% else %}
+                <span class="sc-muted">{{ 'raised'|t('spare-change') }}</span>
+            {% endif %}
+        </span>
+        <span class="sc-muted">
+            {{ '{n, plural, =1{# donation} other{# donations}}'|t('spare-change', { n: campaign.donationCount }) }}
+            {% if goal > 0 and campaign.goalType != 'amount' %}
+                · {{ 'goal: {goal}'|t('spare-change', { goal: campaign.getGoalLabel() }) }}
+            {% endif %}
+        </span>
+    </div>
+</div>

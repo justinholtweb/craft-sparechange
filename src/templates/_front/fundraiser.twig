@@ -1,0 +1,48 @@
+{#
+ # Start or edit a fundraiser page (Pro). Variables: parent, page (null when starting), user,
+ # pages (the user's pages under this campaign), settings.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ 'Fundraise for {campaign}'|t('spare-change', { campaign: parent.title }) }}{% endblock %}
+
+{% block content %}
+    {% set errors = craft.app.urlManager.getRouteParams().fundraiserErrors ?? {} %}
+    <div class="sc-page sc-narrow">
+        <div class="sc-card">
+            <h1>{{ page ? 'Edit your fundraiser'|t('spare-change') : 'Fundraise for {campaign}'|t('spare-change', { campaign: parent.title }) }}</h1>
+            {% set notice = craft.app.session.getFlash('notice') %}
+            {% if notice %}<p class="sc-notice sc-notice--success" role="status">{{ notice }}</p>{% endif %}
+
+            {% if not user %}
+                <p>{{ 'Create a page of your own, share it with friends and family, and every gift counts towards {campaign}.'|t('spare-change', { campaign: parent.title }) }}</p>
+                <p><a class="sc-button" href="{{ url(craft.app.config.general.getLoginPath() ?: 'login') }}">{{ 'Sign in to start'|t('spare-change') }}</a></p>
+            {% else %}
+                {% if pages|length and not page %}
+                    <p class="sc-muted">{{ 'Your pages:'|t('spare-change') }}
+                        {% for p in pages %}<a href="{{ url(settings.fundraiserStartPath ~ '/' ~ parent.slug, { page: p.id }) }}">{{ p.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+                    </p>
+                {% endif %}
+                <form method="post" class="sc-form">
+                    {{ csrfInput() }}
+                    {{ actionInput('spare-change/fundraisers/save') }}
+                    {{ hiddenInput('campaign', parent.id) }}
+                    {% if page %}{{ hiddenInput('page', page.id) }}{% endif %}
+                    <label class="sc-field"><span>{{ 'Page title'|t('spare-change') }}</span><input class="sc-input" name="title" maxlength="120" required value="{{ page.title ?? '' }}"></label>
+                    {% if errors.title ?? false %}<p class="sc-error">{{ errors.title }}</p>{% endif %}
+                    <p></p>
+                    <label class="sc-field"><span>{{ 'Your story'|t('spare-change') }}</span><textarea name="story" rows="8" maxlength="5000">{{ page.story ?? '' }}</textarea></label>
+                    {% if errors.story ?? false %}<p class="sc-error">{{ errors.story }}</p>{% endif %}
+                    <p></p>
+                    <label class="sc-field"><span>{{ 'Your goal ({currency}, optional)'|t('spare-change', { currency: settings.getBaseCurrency() }) }}</span><input class="sc-input" name="goal" inputmode="decimal" value="{{ page and page.goalAmount ? page.getGoalAmountDecimal() : '' }}"></label>
+                    {% if errors.goal ?? false %}<p class="sc-error">{{ errors.goal }}</p>{% endif %}
+                    <p></p>
+                    <button type="submit" class="sc-button">{{ page ? 'Save'|t('app') : 'Create my page'|t('spare-change') }}</button>
+                    {% if parent.approveFundraisers and not page %}
+                        <p class="sc-muted">{{ 'We’ll have a quick look before your page goes live.'|t('spare-change') }}</p>
+                    {% endif %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

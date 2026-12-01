@@ -1,0 +1,39 @@
+{% extends '_layouts/cp' %}
+{% set title = 'Recurring gifts'|t('spare-change') %}
+{% set selectedSubnavItem = 'subscriptions' %}
+
+{% block content %}
+    <div class="sc-stats">
+        <div class="pane"><div class="sc-stat__label">{{ 'Monthly recurring'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(mrr, currency) }}</div><div class="sc-stat__note">{{ 'active and past-due gifts, per month'|t('spare-change') }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Shown'|t('spare-change') }}</div><div class="sc-stat__value">{{ total|number }}</div></div>
+    </div>
+
+    <nav class="btngroup" aria-label="{{ 'Filter by status'|t('spare-change') }}">
+        <a class="btn{{ not status ? ' active' }}" href="{{ url('spare-change/subscriptions') }}">{{ 'All'|t('app') }}</a>
+        {% for value, label in {'active': 'Active'|t('spare-change'), 'pastDue': 'Past due'|t('spare-change'), 'pending': 'Pending'|t('spare-change'), 'cancelled': 'Cancelled'|t('spare-change')} %}
+            <a class="btn{{ status == value ? ' active' }}" href="{{ url('spare-change/subscriptions', { status: value }) }}">{{ label }}</a>
+        {% endfor %}
+    </nav>
+
+    {% if subscriptions|length %}
+        <table class="data fullwidth">
+            <thead><tr><th>{{ 'Gift'|t('spare-change') }}</th><th>{{ 'Donor'|t('spare-change') }}</th><th>{{ 'Status'|t('app') }}</th><th>{{ 'Payments'|t('spare-change') }}</th><th>{{ 'Next'|t('spare-change') }}</th><th>{{ 'Gateway'|t('spare-change') }}</th></tr></thead>
+            <tbody>
+            {% for subscription in subscriptions %}
+                {% set donor = subscription.getDonor() %}
+                <tr>
+                    <td><a href="{{ url('spare-change/subscriptions/' ~ subscription.id) }}">{{ subscription.getSummary() }}</a>{% if subscription.testMode %} <span class="sc-test-badge">{{ 'Test'|t('spare-change') }}</span>{% endif %}</td>
+                    <td>{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}—{% endif %}</td>
+                    <td><span class="status-label {{ subscription.getStatusColor() }}"><span class="status {{ subscription.getStatusColor() }}"></span><span class="status-label-text">{{ subscription.getStatusLabel() }}</span></span></td>
+                    <td>{{ subscription.renewalCount + (subscription.startedAt ? 1 : 0) }}</td>
+                    <td>{{ subscription.nextPaymentAt and subscription.getIsLive() ? subscription.nextPaymentAt|date('short') : '—' }}</td>
+                    <td>{{ subscription.getGatewayName() }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if total > page * 50 %}<p><a class="btn" href="{{ url('spare-change/subscriptions', { status: status, page: page + 1 }) }}">{{ 'More'|t('spare-change') }}</a></p>{% endif %}
+    {% else %}
+        <p class="light">{{ 'No recurring gifts yet.'|t('spare-change') }}</p>
+    {% endif %}
+{% endblock %}

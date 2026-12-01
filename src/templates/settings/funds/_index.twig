@@ -1,0 +1,28 @@
+{% extends 'spare-change/settings/_layout' %}
+{% set selectedItem = 'funds' %}
+{% set fullPageForm = false %}
+
+{% block actionButton %}
+    <a href="{{ url('spare-change/settings/funds/new') }}" class="btn submit add icon">{{ 'New fund'|t('spare-change') }}</a>
+{% endblock %}
+
+{% block content %}
+    <p class="light">{{ 'Funds let donors direct a gift to a program or restricted purpose. Offer them per donation form.'|t('spare-change') }}</p>
+    {% if funds|length %}
+        <table class="data fullwidth">
+            <thead><tr><th>{{ 'Name'|t('app') }}</th><th>{{ 'Handle'|t('app') }}</th><th>{{ 'Status'|t('app') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for fund in funds %}
+                <tr>
+                    <th><a href="{{ url('spare-change/settings/funds/' ~ fund.uid) }}">{{ fund.name }}</a></th>
+                    <td><code>{{ fund.handle }}</code></td>
+                    <td>{{ fund.enabled ? 'Enabled'|t('app') : 'Disabled'|t('app') }}</td>
+                    <td class="thin"><button type="button" class="btn small" data-sc-action="spare-change/funds/delete" data-sc-params="{{ { uid: fund.uid }|json_encode }}" data-sc-confirm="{{ 'Delete “{name}”? Past donations keep it in their history.'|t('spare-change', { name: fund.name }) }}" data-sc-reload>{{ 'Delete'|t('app') }}</button></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="light">{{ 'No funds yet.'|t('spare-change') }}</p>
+    {% endif %}
+{% endblock %}

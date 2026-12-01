@@ -1,0 +1,73 @@
+{
+    "name": "justinholtweb/craft-spare-change",
+    "description": "Donations and fundraising for Craft CMS 5 — donation forms, campaigns with goals, a donor ledger, numbered receipts, Stripe, PayPal and offline gifts, recurring giving, tributes, funds, annual statements and peer-to-peer pages.",
+    "type": "craft-plugin",
+    "homepage": "https://justinholt.com/plugins/craft-spare-change",
+    "keywords": [
+        "craft",
+        "cms",
+        "craftcms",
+        "craft-plugin",
+        "donations",
+        "fundraising",
+        "nonprofit",
+        "charity",
+        "stripe",
+        "paypal",
+        "recurring donations",
+        "campaigns"
+    ],
+    "license": "proprietary",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "authors": [
+        {
+            "name": "Justin Holt",
+            "homepage": "https://justinholt.com"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "craftcms/cms": "^5.3.0"
+    },
+    "require-dev": {
+        "craftcms/ecs": "dev-main",
+        "craftcms/phpstan": "dev-main",
+        "phpstan/phpstan": "^1.12 || ^2.2"
+    },
+    "suggest": {
+        "craftcms/commerce": "Take donations through a Commerce cart and checkout (Commerce mode)."
+    },
+    "autoload": {
+        "psr-4": {
+            "justinholtweb\\sparechange\\": "src/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "craftcms/plugin-installer": true,
+            "yiisoft/yii2-composer": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "ecs-check": "ecs check --ansi",
+        "ecs-fix": "ecs check --fix --ansi"
+    },
+    "support": {
+        "issues": "https://github.com/justinholtweb/craft-spare-change/issues",
+        "source": "https://github.com/justinholtweb/craft-spare-change",
+        "docs": "https://justinholt.com/plugins/craft-spare-change/docs"
+    },
+    "extra": {
+        "name": "Spare Change",
+        "handle": "spare-change",
+        "developer": "Justin Holt",
+        "developerUrl": "https://justinholt.com",
+        "documentationUrl": "https://justinholt.com/plugins/craft-spare-change/docs",
+        "changelogUrl": "https://raw.githubusercontent.com/justinholtweb/craft-spare-change/main/CHANGELOG.md",
+        "class": "justinholtweb\\sparechange\\Plugin",
+        "editions": ["lite", "pro"]
+    }
+}

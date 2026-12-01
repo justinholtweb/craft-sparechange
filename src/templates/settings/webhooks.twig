@@ -1,0 +1,35 @@
+{% extends 'spare-change/settings/_layout' %}
+{% set fullPageForm = false %}
+
+{% block content %}
+    <p class="light">{{ 'Every webhook delivery that passed its signature check, newest first. A delivery is recorded once per event id, so a gateway retrying the same event is answered without doing anything twice.'|t('spare-change') }}</p>
+
+    <nav class="btngroup" aria-label="{{ 'Filter by status'|t('spare-change') }}">
+        <a class="btn{{ not status ? ' active' }}" href="{{ url('spare-change/settings/webhooks') }}">{{ 'All'|t('app') }}</a>
+        {% for value in ['processed', 'ignored', 'failed'] %}
+            <a class="btn{{ status == value ? ' active' }}" href="{{ url('spare-change/settings/webhooks', { status: value }) }}">{{ value|capitalize }}</a>
+        {% endfor %}
+    </nav>
+
+    {% if rows|length %}
+        <table class="data fullwidth">
+            <thead><tr><th>#</th><th>{{ 'Gateway'|t('spare-change') }}</th><th>{{ 'Event'|t('spare-change') }}</th><th>{{ 'Status'|t('app') }}</th><th>{{ 'Tries'|t('spare-change') }}</th><th>{{ 'Received'|t('spare-change') }}</th><th>{{ 'Outcome'|t('spare-change') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td>{{ row.id }}</td>
+                    <td>{{ row.gateway }}{% if row.testMode %} <span class="sc-test-badge">{{ 'Test'|t('spare-change') }}</span>{% endif %}</td>
+                    <td><code>{{ row.eventType }}</code><div class="sc-mono light">{{ row.eventId }}</div></td>
+                    <td>{{ row.status }}</td>
+                    <td>{{ row.attempts }}</td>
+                    <td>{{ row.dateReceived|datetime('short') }}</td>
+                    <td class="sc-mono">{{ row.error }}</td>
+                    <td>{% if row.status == 'failed' %}<button type="button" class="btn small" data-sc-action="spare-change/settings/retry-webhook" data-sc-params="{{ { id: row.id }|json_encode }}" data-sc-reload>{{ 'Retry'|t('spare-change') }}</button>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="light">{{ 'No webhooks received yet.'|t('spare-change') }}</p>
+    {% endif %}
+{% endblock %}

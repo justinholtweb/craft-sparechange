@@ -1,0 +1,89 @@
+{#
+ # A campaign's page. Variables: campaign.
+ #
+ # Take it over by copying this file to templates/spare-change/_front/campaign.twig, or point the
+ # "Campaign template" setting at a template of your own.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ campaign.title }} · {{ craft.app.sites.currentSite.name }}{% endblock %}
+
+{% block content %}
+    {% set parent = campaign.getParent() %}
+    {% set wall = craft.spareChange.donorWall(campaign, 10) %}
+    {% set fundraisers = craft.spareChange.fundraisers(campaign, 5) %}
+    {% set startUrl = craft.spareChange.startFundraiserUrl(campaign) %}
+
+    <div class="sc-page">
+        <div class="sc-grid">
+            <article>
+                {% if parent %}
+                    <p class="sc-muted">{{ 'Fundraising for {campaign}'|t('spare-change', { campaign: '<a href="' ~ parent.url ~ '">' ~ parent.title|e ~ '</a>' })|raw }}</p>
+                {% endif %}
+                <h1>{{ campaign.title }}</h1>
+
+                {{ craft.spareChange.progress(campaign) }}
+
+                {% if campaign.getStatus() == 'upcoming' %}
+                    <p class="sc-notice">{{ 'This campaign opens on {date}.'|t('spare-change', { date: campaign.startDate|date('long') }) }}</p>
+                {% elseif campaign.getStatus() == 'ended' %}
+                    <p class="sc-notice">{{ 'This campaign has ended. Thank you to everyone who gave.'|t('spare-change') }}</p>
+                {% elseif campaign.endDate %}
+                    <p class="sc-muted">{{ 'Closes {date}.'|t('spare-change', { date: campaign.endDate|date('long') }) }}</p>
+                {% endif %}
+
+                {% if campaign.story %}
+                    <div class="sc-story">{{ campaign.getStoryHtml() }}</div>
+                {% endif %}
+
+                {# Fields from Settings → Campaign fields render here. Override this template to lay them out. #}
+                {% set layout = campaign.getFieldLayout() %}
+                {% if layout %}
+                    {% for field in layout.getCustomFields() %}
+                        {% set value = campaign.getFieldValue(field.handle) %}
+                        {% if value is not empty and (value is string or value is instance of('Twig\\Markup') or value is instance of('craft\\htmlfield\\HtmlFieldData')) %}
+                            <div class="sc-field-value">{{ value }}</div>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+
+                {% if fundraisers|length %}
+                    <section class="sc-card">
+                        <h2>{{ 'Top fundraisers'|t('spare-change') }}</h2>
+                        <ul class="sc-wall">
+                            {% for page in fundraisers %}
+                                <li><a href="{{ page.url }}">{{ page.title }}</a><span>{{ page.getRaised() }}</span></li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                {% endif %}
+
+                {% if startUrl %}
+                    <p><a class="sc-button sc-button--quiet" href="{{ startUrl }}">{{ 'Start your own fundraiser'|t('spare-change') }}</a></p>
+                {% endif %}
+
+                {% if wall|length %}
+                    <section class="sc-card">
+                        <h2>{{ 'Recent donations'|t('spare-change') }}</h2>
+                        <ul class="sc-wall">
+                            {% for gift in wall %}
+                                <li>
+                                    <span>{{ gift.getPublicName() }}{% if gift.comment and not gift.isAnonymous %}<br><span class="sc-muted">“{{ gift.comment }}”</span>{% endif %}</span>
+                                    <span class="sc-muted">{{ gift.paidAt|date('short') }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                {% endif %}
+            </article>
+
+            <aside class="sc-sticky">
+                {% if campaign.getIsAcceptingDonations() %}
+                    {{ craft.spareChange.donationForm(null, { campaign: campaign }) }}
+                {% else %}
+                    <div class="sc-card"><p class="sc-muted">{{ 'This campaign isn’t taking donations right now.'|t('spare-change') }}</p></div>
+                {% endif %}
+            </aside>
+        </div>
+    </div>
+{% endblock %}

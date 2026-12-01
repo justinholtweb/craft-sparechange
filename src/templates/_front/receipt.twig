@@ -1,0 +1,45 @@
+{#
+ # The printable receipt ("Save as PDF" from the browser). Variables: donation, organization.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ 'Receipt {number}'|t('spare-change', { number: donation.receiptNumber ?? donation.reference }) }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    <div class="sc-page sc-receipt">
+        <div class="sc-card">
+            <p class="sc-no-print"><button type="button" class="sc-button sc-button--quiet" data-sc-print>{{ 'Print or save as PDF'|t('spare-change') }}</button></p>
+            <h1>{{ organization.name }}</h1>
+            {% if organization.address %}<p class="sc-muted">{{ organization.address|nl2br }}</p>{% endif %}
+            {% if organization.taxId %}<p class="sc-muted">{{ 'Tax ID: {id}'|t('spare-change', { id: organization.taxId }) }}</p>{% endif %}
+
+            <h2>{{ donation.testMode ? 'Test receipt'|t('spare-change') : 'Donation receipt'|t('spare-change') }}</h2>
+
+            {% if not donation.getIsPaid() and donation.paymentStatus != 'refunded' %}
+                <p class="sc-void">{{ 'Not paid — this is not a receipt'|t('spare-change') }}</p>
+            {% elseif donation.paymentStatus == 'refunded' %}
+                <p class="sc-void">{{ 'Void — refunded'|t('spare-change') }}</p>
+            {% endif %}
+
+            <dl>
+                <dt>{{ 'Receipt number'|t('spare-change') }}</dt><dd>{{ donation.receiptNumber ?? '—' }}</dd>
+                <dt>{{ 'Date received'|t('spare-change') }}</dt><dd>{{ donation.paidAt ? donation.paidAt|date('long') : '—' }}</dd>
+                <dt>{{ 'Donor'|t('spare-change') }}</dt><dd>{{ donation.getDonorName() }}</dd>
+                {% set address = donation.getAddress() %}
+                {% if address|length %}<dt>{{ 'Address'|t('spare-change') }}</dt><dd>{{ address|filter(v => v)|join(', ') }}</dd>{% endif %}
+                <dt>{{ 'Gift'|t('spare-change') }}</dt><dd>{{ donation.getAmountFormatted() }}</dd>
+                {% if donation.feeAmount > 0 %}<dt>{{ 'Fees covered'|t('spare-change') }}</dt><dd>{{ donation.getFeeFormatted() }}</dd>{% endif %}
+                <dt>{{ 'Total received'|t('spare-change') }}</dt><dd><strong>{{ donation.getTotalFormatted() }}</strong></dd>
+                {% if donation.refundedAmount > 0 %}<dt>{{ 'Refunded'|t('spare-change') }}</dt><dd>{{ donation.getRefundedFormatted() }}</dd>{% endif %}
+                {% if donation.getCampaign() %}<dt>{{ 'Campaign'|t('spare-change') }}</dt><dd>{{ donation.getCampaign().title }}</dd>{% endif %}
+                {% if donation.getFundName() %}<dt>{{ 'Fund'|t('spare-change') }}</dt><dd>{{ donation.getFundName() }}</dd>{% endif %}
+                {% if donation.getTributeLabel() %}<dt>{{ 'Dedication'|t('spare-change') }}</dt><dd>{{ donation.getTributeLabel() }}</dd>{% endif %}
+                <dt>{{ 'Payment'|t('spare-change') }}</dt><dd>{{ donation.getGatewayName() }}{% if donation.getFrequency().isRecurring() %} · {{ donation.getFrequencyLabel() }}{% endif %}</dd>
+                <dt>{{ 'Reference'|t('spare-change') }}</dt><dd>{{ donation.reference }}</dd>
+            </dl>
+
+            {% if settings.receiptFooter %}<p>{{ settings.receiptFooter|nl2br }}</p>{% endif %}
+        </div>
+    </div>
+{% endblock %}

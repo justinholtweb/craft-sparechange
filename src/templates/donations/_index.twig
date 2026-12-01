@@ -1,0 +1,10 @@
+{% extends '_layouts/elementindex' %}
+{% set title = 'Donations'|t('spare-change') %}
+{% set elementType = 'justinholtweb\\sparechange\\elements\\Donation' %}
+{% set selectedSubnavItem = 'donations' %}
+
+{% block actionButton %}
+    {% if currentUser.can('spare-change:manageDonations') %}
+        <a href="{{ url('spare-change/donations/new') }}" class="btn submit add icon">{{ 'Record a donation'|t('spare-change') }}</a>
+    {% endif %}
+{% endblock %}

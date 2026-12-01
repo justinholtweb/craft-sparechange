@@ -1,0 +1,92 @@
+{% extends '_layouts/cp' %}
+{% set title = 'Spare Change'|t('spare-change') %}
+{% set selectedSubnavItem = 'overview' %}
+
+{% block actionButton %}
+    {% if currentUser.can('spare-change:manageDonations') %}
+        <a href="{{ url('spare-change/donations/new') }}" class="btn submit add icon">{{ 'Record a donation'|t('spare-change') }}</a>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if testMode %}
+        <div class="readable"><p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'Test mode is on: donations use test keys and are kept out of every total.'|t('spare-change') }}</span></p></div>
+    {% endif %}
+    {% if not gatewaysReady and currentUser.admin %}
+        <div class="readable"><p class="notice has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'No payment gateway is ready yet. <a href="{url}">Set one up</a>.'|t('spare-change', { url: url('spare-change/settings/gateways') })|raw }}</span></p></div>
+    {% endif %}
+
+    <h2>{{ 'Last 30 days'|t('spare-change') }}</h2>
+    <div class="sc-stats">
+        <div class="pane"><div class="sc-stat__label">{{ 'Raised'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.net, currency) }}</div><div class="sc-stat__note">{{ 'net of refunds'|t('spare-change') }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Donations'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.count|number }}</div><div class="sc-stat__note">{{ 'average {amount}'|t('spare-change', { amount: craft.spareChange.money(summary.average, currency) }) }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Donors'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.donors|number }}</div><div class="sc-stat__note">{{ '{n} new'|t('spare-change', { n: summary.newDonors }) }}</div></div>
+        {% if isPro %}
+            <div class="pane"><div class="sc-stat__label">{{ 'Recurring (monthly)'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.mrr, currency) }}</div><div class="sc-stat__note">{{ 'active subscriptions'|t('spare-change') }}</div></div>
+        {% endif %}
+        <div class="pane"><div class="sc-stat__label">{{ 'Offline pledges'|t('spare-change') }}</div><div class="sc-stat__value">{{ pendingOffline|number }}</div><div class="sc-stat__note">{{ 'waiting to be received'|t('spare-change') }}</div></div>
+    </div>
+
+    {% if review|length %}
+        <div class="pane sc-review">
+            <h2>{{ 'Needs review'|t('spare-change') }}</h2>
+            <table class="data fullwidth">
+                <tbody>
+                {% for donation in review %}
+                    <tr>
+                        <td><a href="{{ donation.cpEditUrl }}">{{ donation.reference }}</a></td>
+                        <td>{{ donation.getTotalFormatted() }}</td>
+                        <td>{{ donation.reviewNote }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    <div class="pane">
+        <h2>{{ 'Live campaigns'|t('spare-change') }}</h2>
+        {% if campaigns|length %}
+            <table class="data fullwidth">
+                <thead><tr><th>{{ 'Campaign'|t('spare-change') }}</th><th>{{ 'Raised'|t('spare-change') }}</th><th>{{ 'Goal'|t('spare-change') }}</th><th>{{ 'Ends'|t('spare-change') }}</th></tr></thead>
+                <tbody>
+                {% for campaign in campaigns %}
+                    <tr>
+                        <td><a href="{{ campaign.cpEditUrl }}">{{ campaign.title }}</a></td>
+                        <td>{{ campaign.getRaised() }}</td>
+                        <td>
+                            {% if campaign.getGoal() > 0 %}
+                                <progress class="sc-meter" max="100" value="{{ campaign.getPercent() }}"></progress>
+                                {{ campaign.getPercent(false) }}% {{ 'of {goal}'|t('spare-change', { goal: campaign.getGoalLabel() }) }}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ campaign.endDate ? campaign.endDate|date('short') : '—' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="light">{{ 'No live campaigns.'|t('spare-change') }} {% if currentUser.can('spare-change:manageCampaigns') %}<a href="{{ url('spare-change/campaigns/new') }}">{{ 'Start one'|t('spare-change') }}</a>{% endif %}</p>
+        {% endif %}
+    </div>
+
+    <div class="pane">
+        <h2>{{ 'Latest donations'|t('spare-change') }}</h2>
+        {% if recent|length %}
+            <table class="data fullwidth">
+                <tbody>
+                {% for donation in recent %}
+                    <tr>
+                        <td><a href="{{ donation.cpEditUrl }}">{{ donation.getDonorName() }}</a></td>
+                        <td>{{ donation.getTotalFormatted() }}</td>
+                        <td>{{ donation.getCampaign().title ?? '' }}</td>
+                        <td class="light">{{ donation.paidAt|timestamp('short') }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="light">{{ 'No donations yet.'|t('spare-change') }}</p>
+        {% endif %}
+    </div>
+{% endblock %}

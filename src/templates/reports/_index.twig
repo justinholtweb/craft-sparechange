@@ -1,0 +1,69 @@
+{% extends '_layouts/cp' %}
+{% import '_includes/forms' as forms %}
+{% set title = 'Reports'|t('spare-change') %}
+{% set selectedSubnavItem = 'reports' %}
+
+{% macro table(rows, currency, heading) %}
+    {% set top = rows|length ? (rows|map(r => r.net)|max ?: 1) : 1 %}
+    <div class="pane">
+        <h2>{{ heading }}</h2>
+        {% if rows|length %}
+            <table class="data fullwidth">
+                <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td>{{ row.label ?? row.key }}</td>
+                        <td>{{ craft.spareChange.money(row.net, currency) }}</td>
+                        <td class="light">{{ '{n, plural, =1{# gift} other{# gifts}}'|t('spare-change', { n: row.count }) }}</td>
+                        <td><progress class="sc-meter" max="{{ top }}" value="{{ row.net }}"></progress></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="light">{{ 'Nothing in this period.'|t('spare-change') }}</p>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+    <form method="get" class="flex">
+        {{ forms.dateField({ label: 'From'|t('spare-change'), id: 'from', name: 'from', value: from }) }}
+        {{ forms.dateField({ label: 'To'|t('spare-change'), id: 'to', name: 'to', value: to }) }}
+        <div class="field"><div class="heading">&nbsp;</div><button type="submit" class="btn">{{ 'Show'|t('spare-change') }}</button></div>
+    </form>
+
+    <div class="sc-stats">
+        <div class="pane"><div class="sc-stat__label">{{ 'Net raised'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.net, currency) }}</div><div class="sc-stat__note">{{ 'gross {gross}, refunds {refunds}'|t('spare-change', { gross: craft.spareChange.money(summary.gross, currency), refunds: craft.spareChange.money(summary.refunds, currency) }) }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Donations'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.count|number }}</div><div class="sc-stat__note">{{ 'average {amount}'|t('spare-change', { amount: craft.spareChange.money(summary.average, currency) }) }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Donors'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.donors|number }}</div><div class="sc-stat__note">{{ '{n} first-time'|t('spare-change', { n: summary.newDonors }) }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Retention'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.retention is not null ? summary.retention ~ '%' : '—' }}</div><div class="sc-stat__note">{{ 'of the previous period’s donors gave again'|t('spare-change') }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Monthly recurring'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.mrr, currency) }}</div><div class="sc-stat__note">{{ '{n} recurring gifts in the period'|t('spare-change', { n: summary.recurring }) }}</div></div>
+        <div class="pane"><div class="sc-stat__label">{{ 'Fees covered by donors'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.fees, currency) }}</div></div>
+    </div>
+
+    <div class="pane">
+        <h2>{{ 'By month'|t('spare-change') }}</h2>
+        {% set top = monthly|length ? (monthly|max ?: 1) : 1 %}
+        <table class="data fullwidth">
+            <tbody>
+            {% for month, net in monthly %}
+                <tr><td>{{ (month ~ '-01')|date('M Y') }}</td><td>{{ craft.spareChange.money(net, currency) }}</td><td><progress class="sc-meter" max="{{ top }}" value="{{ net }}"></progress></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {{ _self.table(campaigns, currency, 'By campaign'|t('spare-change')) }}
+    {{ _self.table(funds, currency, 'By fund'|t('spare-change')) }}
+    {{ _self.table(gateways, currency, 'By gateway'|t('spare-change')) }}
+    {{ _self.table(frequencies, currency, 'By frequency'|t('spare-change')) }}
+
+    {% if giftAid %}
+        <div class="pane">
+            <h2>{{ 'Gift Aid'|t('spare-change') }}</h2>
+            <p>{{ 'Download this period’s eligible donations in the order HMRC’s claim schedule asks for.'|t('spare-change') }}</p>
+            <a class="btn" href="{{ actionUrl('spare-change/reports/gift-aid', { from: from|date('Y-m-d'), to: to|date('Y-m-d') }) }}">{{ 'Download CSV'|t('spare-change') }}</a>
+        </div>
+    {% endif %}
+{% endblock %}

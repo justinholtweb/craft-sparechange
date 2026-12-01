@@ -1,0 +1,25 @@
+{#
+ # Spare Change — the page shell for the plugin's own front-end pages.
+ #
+ # Copy any template from here into templates/spare-change/_front/ to take it over. Most sites
+ # replace this layout first so every Spare Change page sits inside the site's own header and
+ # footer: copy it, and make it {% extends '_layout' %} (or whatever yours is called) with a
+ # {% block content %} the other templates can fill.
+ #}
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ siteName }}{% endblock %}</title>
+    {% block meta %}{% endblock %}
+    {{ head() }}
+</head>
+<body>
+{{ beginBody() }}
+<main class="sc">
+    {% block content %}{% endblock %}
+</main>
+{{ endBody() }}
+</body>
+</html>

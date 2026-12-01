@@ -1,0 +1,52 @@
+{#
+ # An annual giving statement (Pro), print-ready. Variables: donor, statement {year, donations,
+ # totals, count}, organization, settings.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ '{year} giving statement'|t('spare-change', { year: statement.year }) }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    <div class="sc-page sc-receipt">
+        <div class="sc-card">
+            <p class="sc-no-print"><button type="button" class="sc-button sc-button--quiet" data-sc-print>{{ 'Print or save as PDF'|t('spare-change') }}</button></p>
+            <h1>{{ organization.name }}</h1>
+            {% if organization.address %}<p class="sc-muted">{{ organization.address|nl2br }}</p>{% endif %}
+            {% if organization.taxId %}<p class="sc-muted">{{ 'Tax ID: {id}'|t('spare-change', { id: organization.taxId }) }}</p>{% endif %}
+
+            <h2>{{ '{year} giving statement'|t('spare-change', { year: statement.year }) }}</h2>
+            <p>{{ donor.getName() }}{% set address = donor.getAddress() %}{% if address|length %}<br>{{ address|filter(v => v)|join(', ') }}{% endif %}</p>
+
+            {% if statement.count %}
+                <div class="sc-table-wrap">
+                    <table class="sc-table">
+                        <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Receipt'|t('spare-change') }}</th><th>{{ 'Campaign / fund'|t('spare-change') }}</th><th class="num">{{ 'Amount'|t('spare-change') }}</th></tr></thead>
+                        <tbody>
+                        {% for donation in statement.donations %}
+                            <tr>
+                                <td>{{ donation.paidAt|date('short') }}</td>
+                                <td>{{ donation.receiptNumber }}</td>
+                                <td>{{ donation.getCampaign().title ?? '' }}{% if donation.getFundName() %} · {{ donation.getFundName() }}{% endif %}</td>
+                                <td class="num">
+                                    {{ craft.spareChange.money(donation.getNetAmount(), donation.currency) }}
+                                    {% if donation.refundedAmount > 0 %}<br><span class="sc-muted">{{ 'after a {amount} refund'|t('spare-change', { amount: donation.getRefundedFormatted() }) }}</span>{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                        <tfoot>
+                        {% for total in statement.totals %}
+                            <tr><th colspan="3">{{ 'Total'|t('spare-change') }}</th><th class="num">{{ total.formatted }}</th></tr>
+                        {% endfor %}
+                        </tfoot>
+                    </table>
+                </div>
+            {% else %}
+                <p>{{ 'No gifts were recorded in {year}.'|t('spare-change', { year: statement.year }) }}</p>
+            {% endif %}
+
+            {% if settings.receiptFooter %}<p>{{ settings.receiptFooter|nl2br }}</p>{% endif %}
+        </div>
+    </div>
+{% endblock %}

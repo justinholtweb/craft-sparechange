@@ -1,0 +1,44 @@
+{% extends '_layouts/cp' %}
+{% import '_includes/forms' as forms %}
+
+{% set title = 'Record a donation'|t('spare-change') %}
+{% set selectedSubnavItem = 'donations' %}
+{% set fullPageForm = true %}
+{% set crumbs = [{ label: 'Donations'|t('spare-change'), url: url('spare-change/donations') }] %}
+
+{% block content %}
+    {{ actionInput('spare-change/donations/save-manual') }}
+    {{ redirectInput('spare-change/donations') }}
+
+    <p class="light">{{ 'For gifts that arrived outside the website — a cheque, cash at an event, a bank transfer. It is recorded as an offline gift, marked received by you, and given the next receipt number.'|t('spare-change') }}</p>
+
+    {% set campaignOptions = [{ label: 'No campaign'|t('spare-change'), value: '' }] %}
+    {% for campaign in campaigns %}{% set campaignOptions = campaignOptions|merge([{ label: campaign.title, value: campaign.id }]) %}{% endfor %}
+
+    <div class="flex">
+        {{ forms.textField({ label: 'Amount'|t('spare-change'), id: 'amount', name: 'amount', value: values.amount ?? '', inputmode: 'decimal', required: true, size: 12 }) }}
+        {% if currencies|length > 1 %}
+            {{ forms.selectField({ label: 'Currency'|t('spare-change'), id: 'currency', name: 'currency', value: values.currency ?? currency, options: currencies|map(c => { label: c, value: c }) }) }}
+        {% else %}
+            {{ hiddenInput('currency', currency) }}
+        {% endif %}
+    </div>
+
+    {{ forms.selectField({ label: 'Campaign'|t('spare-change'), id: 'campaignId', name: 'campaignId', value: values.campaignId ?? '', options: campaignOptions }) }}
+
+    {% if funds|length %}
+        {% set fundOptions = [{ label: 'Unrestricted'|t('spare-change'), value: '' }] %}
+        {% for fund in funds %}{% set fundOptions = fundOptions|merge([{ label: fund.name, value: fund.uid }]) %}{% endfor %}
+        {{ forms.selectField({ label: 'Fund'|t('spare-change'), id: 'fundUid', name: 'fundUid', value: values.fundUid ?? '', options: fundOptions }) }}
+    {% endif %}
+
+    <hr>
+    <div class="flex">
+        {{ forms.textField({ label: 'First name'|t('spare-change'), id: 'firstName', name: 'firstName', value: values.firstName ?? '' }) }}
+        {{ forms.textField({ label: 'Last name'|t('spare-change'), id: 'lastName', name: 'lastName', value: values.lastName ?? '' }) }}
+    </div>
+    {{ forms.textField({ label: 'Email'|t('app'), instructions: 'Links the gift to the donor with this address and sends them the receipt.'|t('spare-change'), id: 'email', name: 'email', type: 'email', value: values.email ?? '' }) }}
+    {{ forms.lightswitchField({ label: 'Hide their name publicly'|t('spare-change'), id: 'isAnonymous', name: 'isAnonymous', on: values.isAnonymous ?? false }) }}
+    {{ forms.textareaField({ label: 'Note for the timeline'|t('spare-change'), instructions: 'Cheque number, date banked, who took it.'|t('spare-change'), id: 'note', name: 'note', value: values.note ?? '', rows: 3 }) }}
+    {{ forms.lightswitchField({ label: 'Test donation'|t('spare-change'), instructions: 'Kept out of totals and numbered from the separate TEST sequence.'|t('spare-change'), id: 'testMode', name: 'testMode', on: values.testMode ?? false }) }}
+{% endblock %}

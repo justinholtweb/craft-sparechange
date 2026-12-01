@@ -1,0 +1,267 @@
+{#
+ # The donation form. Render it with:
+ #
+ #     {{ craft.spareChange.donationForm('donate', { campaign: campaign }) }}
+ #
+ # Variables: form, campaign, options, and everything SpareChangeVariable::formContext() returns
+ # (levels, frequencies, currencies, gateways, funds, feeRecovery, tributes, giftAid, timestamp…).
+ #
+ # The server checks every value against the form's settings, so editing this template can change
+ # how the form looks but never what it will accept.
+ #}
+{% set routeParams = craft.app.urlManager.getRouteParams() %}
+{% set errors = routeParams.spareChangeErrors ?? {} %}
+{% set values = routeParams.spareChangeValues ?? {} %}
+{% set isCommerce = form.paymentMode == 'commerce' %}
+{% set defaultFrequency = values.frequency ?? form.defaultFrequency %}
+{% set config = {
+    exponent: exponent,
+    currency: form.currency,
+    feeRecovery: feeRecovery,
+    feeRates: feeRates,
+    recurringGateways: recurringGateways,
+    frequencyLabels: frequencies|reduce((carry, f) => carry|merge({ (f.value): f.label() }), {}),
+    stripe: stripe,
+    commerce: isCommerce,
+} %}
+
+<div class="sc sc-card sc-form-card">
+    {% if form.heading %}<h2>{{ form.heading }}</h2>{% endif %}
+    {% if form.intro %}<p class="sc-muted">{{ form.intro|nl2br }}</p>{% endif %}
+    {% if testMode %}
+        <p class="sc-notice sc-notice--test">{{ 'Test mode: no real money will move.'|t('spare-change') }}</p>
+    {% endif %}
+
+    {% if isCommerce %}
+        {# ----- Commerce mode: add Commerce's donation purchasable to the cart ----- #}
+        {% if commerceDonation and commerceDonation.isAvailable %}
+            <form method="post" class="sc-form" data-sc-form data-sc-config="{{ config|json_encode }}">
+                {{ csrfInput() }}
+                {{ actionInput('commerce/cart/update-cart') }}
+                {{ redirectInput('shop/cart') }}
+                {{ hiddenInput('purchasableId', commerceDonation.id) }}
+                {{ hiddenInput('options[sparechange][form]', form.handle) }}
+                {% if campaign %}{{ hiddenInput('options[sparechange][campaign]', campaign.id) }}{% endif %}
+
+                <fieldset>
+                    <legend>{{ 'Amount'|t('spare-change') }} ({{ form.currency }})</legend>
+                    {% set defaultLevel = levels|filter(l => l.default)|first %}
+                    <div class="sc-levels">
+                        {% for level in levels %}
+                            <label class="sc-level">
+                                <input type="radio" name="amount" value="{{ (level.amount / (10 ** exponent))|number_format(exponent, '.', '') }}" {{ level.default ? 'checked' }}>
+                                {{ craft.spareChange.money(level.amount, form.currency, true) }}
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <label class="sc-field">
+                        <span>{{ 'Amount to give'|t('spare-change') }}</span>
+                        <input class="sc-input" type="text" inputmode="decimal" name="options[donationAmount]" required value="{{ defaultLevel ? (defaultLevel.amount / (10 ** exponent))|number_format(exponent, '.', '') }}">
+                    </label>
+                </fieldset>
+
+                {% if funds|length %}
+                    <fieldset>
+                        <label class="sc-field">
+                            <span>{{ 'Direct my gift to'|t('spare-change') }}</span>
+                            <select name="options[sparechange][fund]">
+                                {% for fund in funds %}<option value="{{ fund.handle }}">{{ fund.name }}</option>{% endfor %}
+                            </select>
+                        </label>
+                    </fieldset>
+                {% endif %}
+
+                {% if form.allowAnonymous %}
+                    <label class="sc-check"><input type="checkbox" name="options[sparechange][anonymous]" value="1"> {{ 'Don’t show my name publicly'|t('spare-change') }}</label>
+                {% endif %}
+
+                <button type="submit" class="sc-button">{{ 'Add donation to cart'|t('spare-change') }}</button>
+            </form>
+        {% else %}
+            <p class="sc-muted">{{ 'Donations through the shop aren’t available right now.'|t('spare-change') }}</p>
+        {% endif %}
+    {% elseif gateways is empty %}
+        <p class="sc-muted">{{ 'We’re not taking online donations just yet.'|t('spare-change') }}</p>
+    {% else %}
+        {# ----- Standalone mode ----- #}
+        <form method="post" action="{{ actionUrl('spare-change/donate/start') }}" class="sc-form" data-sc-form data-sc-config="{{ config|json_encode }}" novalidate>
+            {{ csrfInput() }}
+            {{ actionInput('spare-change/donate/start') }}
+            {{ hiddenInput('form', form.handle) }}
+            {% if campaign %}{{ hiddenInput('campaign', campaign.id) }}{% endif %}
+            {{ hiddenInput('sc-ts', timestamp) }}
+            <div class="sc-hp" aria-hidden="true">
+                <label>{{ 'Leave this empty'|t('spare-change') }} <input type="text" name="sc-website" tabindex="-1" autocomplete="off"></label>
+            </div>
+
+            {% if errors.form ?? false %}<p class="sc-error" role="alert">{{ errors.form }}</p>{% endif %}
+
+            <div data-sc-step="details">
+                {% if frequencies|length > 1 %}
+                    <fieldset>
+                        <legend>{{ 'How often?'|t('spare-change') }}</legend>
+                        <div class="sc-segmented">
+                            {% for frequency in frequencies %}
+                                <label><input type="radio" name="frequency" value="{{ frequency.value }}" {{ frequency.value == defaultFrequency ? 'checked' }}> {{ frequency.label() }}</label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                {% else %}
+                    {{ hiddenInput('frequency', frequencies|first.value) }}
+                {% endif %}
+
+                {% if currencies|length > 1 %}
+                    <fieldset>
+                        <label class="sc-field">
+                            <span>{{ 'Currency'|t('spare-change') }}</span>
+                            <select name="currency">
+                                {% for code in currencies %}<option value="{{ code }}" {{ code == (values.currency ?? form.currency) ? 'selected' }}>{{ code }}</option>{% endfor %}
+                            </select>
+                        </label>
+                    </fieldset>
+                {% else %}
+                    {{ hiddenInput('currency', currencies|first) }}
+                {% endif %}
+
+                <fieldset>
+                    <legend>{{ 'Amount'|t('spare-change') }}</legend>
+                    {% if levels|length %}
+                        <div class="sc-levels">
+                            {% for level in levels %}
+                                {% set decimal = (level.amount / (10 ** exponent))|number_format(exponent, '.', '') %}
+                                <label class="sc-level">
+                                    <input type="radio" name="amount" value="{{ decimal }}" {{ (values.amount ?? null) == decimal or ((values.amount ?? null) is null and (values.customAmount ?? '') == '' and level.default) ? 'checked' }}>
+                                    {{ craft.spareChange.money(level.amount, form.currency, true) }}
+                                    {% if level.label %}<small>{{ level.label }}</small>{% endif %}
+                                </label>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if form.allowCustomAmount %}
+                        <label class="sc-field">
+                            <span>{{ levels|length ? 'Or another amount'|t('spare-change') : 'Amount'|t('spare-change') }}</span>
+                            <input class="sc-input" type="text" inputmode="decimal" name="customAmount" value="{{ values.customAmount ?? '' }}" autocomplete="off"
+                                   placeholder="{{ craft.spareChange.money(form.minAmount, form.currency) }}+">
+                        </label>
+                    {% endif %}
+                    {% if errors.amount ?? false %}<p class="sc-error">{{ errors.amount }}</p>{% endif %}
+                </fieldset>
+
+                {% if funds|length %}
+                    <fieldset>
+                        <label class="sc-field">
+                            <span>{{ 'Direct my gift to'|t('spare-change') }}</span>
+                            <select name="fund">
+                                {% for fund in funds %}
+                                    <option value="{{ fund.handle }}" {{ (values.fund ?? null) == fund.handle or (values.fund is not defined and fund.uid == form.defaultFund) ? 'selected' }}>{{ fund.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        {% if errors.fund ?? false %}<p class="sc-error">{{ errors.fund }}</p>{% endif %}
+                    </fieldset>
+                {% endif %}
+
+                <fieldset>
+                    <legend>{{ 'Your details'|t('spare-change') }}</legend>
+                    <div class="sc-row sc-row--2">
+                        <label class="sc-field"><span>{{ 'First name'|t('spare-change') }}</span><input class="sc-input" name="firstName" autocomplete="given-name" required value="{{ values.firstName ?? currentUser.firstName ?? '' }}"></label>
+                        <label class="sc-field"><span>{{ 'Last name'|t('spare-change') }}</span><input class="sc-input" name="lastName" autocomplete="family-name" value="{{ values.lastName ?? currentUser.lastName ?? '' }}"></label>
+                    </div>
+                    {% if errors.firstName ?? false %}<p class="sc-error">{{ errors.firstName }}</p>{% endif %}
+                    <div class="sc-row">
+                        <label class="sc-field"><span>{{ 'Email'|t('spare-change') }}</span><input class="sc-input" type="email" name="email" autocomplete="email" required value="{{ values.email ?? currentUser.email ?? '' }}"></label>
+                    </div>
+                    {% if errors.email ?? false %}<p class="sc-error">{{ errors.email }}</p>{% endif %}
+                    {% if form.askPhone %}
+                        <div class="sc-row">
+                            <label class="sc-field"><span>{{ 'Phone'|t('spare-change') }}</span><input class="sc-input" type="tel" name="phone" autocomplete="tel" value="{{ values.phone ?? '' }}"></label>
+                        </div>
+                    {% endif %}
+                    {% if form.askAddress or giftAid %}
+                        <div {{ not form.askAddress ? 'data-sc-gift-aid' }}>
+                            <div class="sc-row"><label class="sc-field"><span>{{ 'Address'|t('spare-change') }}</span><input class="sc-input" name="address[line1]" autocomplete="address-line1"></label></div>
+                            <div class="sc-row sc-row--2">
+                                <label class="sc-field"><span>{{ 'City'|t('spare-change') }}</span><input class="sc-input" name="address[city]" autocomplete="address-level2"></label>
+                                <label class="sc-field"><span>{{ 'Postal code'|t('spare-change') }}</span><input class="sc-input" name="address[postalCode]" autocomplete="postal-code"></label>
+                            </div>
+                            <div class="sc-row"><label class="sc-field"><span>{{ 'Country'|t('spare-change') }}</span><input class="sc-input" name="address[country]" autocomplete="country"></label></div>
+                        </div>
+                        {% if errors.address ?? false %}<p class="sc-error">{{ errors.address }}</p>{% endif %}
+                    {% endif %}
+                </fieldset>
+
+                {% if tributes %}
+                    <fieldset>
+                        <label class="sc-check"><input type="checkbox" data-sc-tribute-toggle> {{ 'Dedicate this gift to someone'|t('spare-change') }}</label>
+                        <div data-sc-tribute-fields hidden>
+                            <div class="sc-row sc-row--2">
+                                <label class="sc-field"><span>{{ 'Dedication'|t('spare-change') }}</span>
+                                    <select name="tribute[type]">
+                                        <option value="">—</option>
+                                        <option value="honor">{{ 'In honor of'|t('spare-change') }}</option>
+                                        <option value="memory">{{ 'In memory of'|t('spare-change') }}</option>
+                                    </select>
+                                </label>
+                                <label class="sc-field"><span>{{ 'Their name'|t('spare-change') }}</span><input class="sc-input" name="tribute[name]"></label>
+                            </div>
+                            <div class="sc-row sc-row--2">
+                                <label class="sc-field"><span>{{ 'Notify (name)'|t('spare-change') }}</span><input class="sc-input" name="tribute[recipientName]"></label>
+                                <label class="sc-field"><span>{{ 'Notify (email)'|t('spare-change') }}</span><input class="sc-input" type="email" name="tribute[recipientEmail]"></label>
+                            </div>
+                            <label class="sc-field"><span>{{ 'Message for the card'|t('spare-change') }}</span><textarea name="tribute[message]" maxlength="1000"></textarea></label>
+                        </div>
+                        {% if errors.tribute ?? false %}<p class="sc-error">{{ errors.tribute }}</p>{% endif %}
+                    </fieldset>
+                {% endif %}
+
+                {% if form.allowComment %}
+                    <fieldset>
+                        <label class="sc-field"><span>{{ 'Leave a message (optional)'|t('spare-change') }}</span><textarea name="comment" maxlength="1000">{{ values.comment ?? '' }}</textarea></label>
+                    </fieldset>
+                {% endif %}
+
+                {% if form.allowAnonymous %}
+                    <label class="sc-check"><input type="checkbox" name="anonymous" value="1"> {{ 'Don’t show my name publicly'|t('spare-change') }}</label>
+                {% endif %}
+
+                {% if giftAid %}
+                    <div data-sc-gift-aid>
+                        <label class="sc-check"><input type="checkbox" name="giftAid" value="1"> <span><strong>{{ 'Add Gift Aid'|t('spare-change') }}</strong> — {{ giftAidDeclaration }}</span></label>
+                    </div>
+                {% endif %}
+
+                {% if gateways|length > 1 %}
+                    <fieldset>
+                        <legend>{{ 'Pay with'|t('spare-change') }}</legend>
+                        <div class="sc-gateways">
+                            {% for gateway in gateways %}
+                                <label class="sc-gateway" data-sc-gateway="{{ gateway.getHandle() }}">
+                                    <input type="radio" name="gateway" value="{{ gateway.getHandle() }}" {{ (values.gateway ?? gateways|first.getHandle()) == gateway.getHandle() ? 'checked' }}>
+                                    {{ gateway.getDonorLabel() }}
+                                </label>
+                            {% endfor %}
+                        </div>
+                        {% if errors.gateway ?? false %}<p class="sc-error">{{ errors.gateway }}</p>{% endif %}
+                    </fieldset>
+                {% else %}
+                    {{ hiddenInput('gateway', gateways|first.getHandle()) }}
+                    {% if errors.gateway ?? false %}<p class="sc-error">{{ errors.gateway }}</p>{% endif %}
+                {% endif %}
+
+                {% if feeRecovery == 'optional' %}
+                    <label class="sc-check"><input type="checkbox" name="coverFees" value="1" {{ form.feeRecoveryDefault ? 'checked' }}>
+                        <span>{{ 'Add {fee} to cover the processing fees, so all of my gift goes to the cause'|t('spare-change', { fee: '<span data-sc-fee></span>' })|raw }}</span></label>
+                {% elseif feeRecovery == 'always' %}
+                    <p class="sc-muted">{{ 'Processing fees ({fee}) are added to your gift so all of it goes to the cause.'|t('spare-change', { fee: '<span data-sc-fee></span>' })|raw }}</p>
+                {% endif %}
+
+                <div class="sc-total"><span>{{ 'Total'|t('spare-change') }}</span><span data-sc-total aria-live="polite"></span></div>
+            </div>
+
+            <div class="sc-payment-element" data-sc-payment-element hidden></div>
+            <p class="sc-error" data-sc-error role="alert" hidden></p>
+            <button type="submit" class="sc-button">{{ form.getSubmitLabel() }}</button>
+            <button type="button" class="sc-button" data-sc-confirm hidden>{{ 'Confirm donation'|t('spare-change') }}</button>
+        </form>
+    {% endif %}
+</div>

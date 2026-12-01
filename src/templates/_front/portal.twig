@@ -1,0 +1,134 @@
+{#
+ # The donor portal (Pro). Variables: donor (null when nobody is signed in), donations,
+ # subscriptions, years, settings.
+ #}
+{% extends 'spare-change/_front/_layout' %}
+
+{% block title %}{{ 'Your giving'|t('spare-change') }} · {{ craft.app.sites.currentSite.name }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    <div class="sc-page">
+        {% set notice = craft.app.session.getFlash('notice') %}
+        {% set error = craft.app.session.getFlash('error') %}
+        {% if notice %}<p class="sc-notice sc-notice--success" role="status">{{ notice }}</p>{% endif %}
+        {% if error %}<p class="sc-error" role="alert">{{ error }}</p>{% endif %}
+
+        {% if not donor %}
+            <div class="sc-card sc-narrow">
+                <h1>{{ 'Your giving history'|t('spare-change') }}</h1>
+                <p>{{ 'Enter the email address you give with and we’ll send you a link to see your donations, receipts, statements and recurring gifts.'|t('spare-change') }}</p>
+                <form method="post" class="sc-form">
+                    {{ csrfInput() }}
+                    {{ actionInput('spare-change/portal/request-link') }}
+                    <label class="sc-field"><span>{{ 'Email'|t('spare-change') }}</span><input class="sc-input" type="email" name="email" autocomplete="email" required></label>
+                    <p></p>
+                    <button type="submit" class="sc-button">{{ 'Email me a sign-in link'|t('spare-change') }}</button>
+                </form>
+                {% if not currentUser %}
+                    <p class="sc-muted">{{ 'Have an account? <a href="{url}">Sign in</a> and your gifts will be here.'|t('spare-change', { url: url(craft.app.config.general.getLoginPath() ?: 'login') })|raw }}</p>
+                {% endif %}
+            </div>
+        {% else %}
+            <h1>{{ 'Hello, {name}'|t('spare-change', { name: donor.firstName ?: donor.getName() }) }}</h1>
+            <p class="sc-muted">{{ 'Thank you for giving {total} in {count, plural, =1{# gift} other{# gifts}}.'|t('spare-change', { total: donor.getLifetime(), count: donor.donationCount }) }}</p>
+
+            <div class="sc-grid">
+                <div>
+                    <section class="sc-card">
+                        <h2>{{ 'Your donations'|t('spare-change') }}</h2>
+                        {% if donations|length %}
+                            <div class="sc-table-wrap">
+                                <table class="sc-table">
+                                    <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Campaign'|t('spare-change') }}</th><th class="num">{{ 'Amount'|t('spare-change') }}</th><th>{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
+                                    <tbody>
+                                    {% for donation in donations %}
+                                        <tr>
+                                            <td>{{ (donation.paidAt ?? donation.dateCreated)|date('short') }}</td>
+                                            <td>{{ donation.getCampaign().title ?? '—' }}{% if donation.isRenewal %} <span class="sc-muted">({{ 'recurring'|t('spare-change') }})</span>{% endif %}</td>
+                                            <td class="num">{{ donation.getTotalFormatted() }}</td>
+                                            <td>
+                                                {% if donation.receiptNumber %}<a href="{{ craft.app.plugins.getPlugin('spare-change').receipts.printUrl(donation) }}">{{ donation.receiptNumber }}</a>{% endif %}
+                                                {% if donation.paymentStatus != 'paid' %}<span class="sc-badge sc-badge--{{ donation.paymentStatus }}">{{ donation.getStatusLabel() }}</span>{% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <p class="sc-muted">{{ 'No donations yet.'|t('spare-change') }}</p>
+                        {% endif %}
+                    </section>
+
+                    {% if subscriptions|length %}
+                        <section class="sc-card">
+                            <h2>{{ 'Recurring gifts'|t('spare-change') }}</h2>
+                            <ul class="sc-wall">
+                                {% for subscription in subscriptions %}
+                                    <li>
+                                        <span>
+                                            {{ subscription.getSummary() }}
+                                            {% if subscription.getCampaign() %}<br><span class="sc-muted">{{ subscription.getCampaign().title }}</span>{% endif %}
+                                            <br><span class="sc-badge sc-badge--{{ subscription.status }}">{{ subscription.getStatusLabel() }}</span>
+                                            {% if subscription.nextPaymentAt and subscription.getIsLive() %}<span class="sc-muted">{{ 'Next: {date}'|t('spare-change', { date: subscription.nextPaymentAt|date('short') }) }}</span>{% endif %}
+                                        </span>
+                                        {% if subscription.getIsLive() %}
+                                            <form method="post" class="sc-inline-form" onsubmit="return confirm('{{ 'Cancel this recurring gift?'|t('spare-change')|e('js') }}')">
+                                                {{ csrfInput() }}
+                                                {{ actionInput('spare-change/portal/cancel-subscription') }}
+                                                {{ hiddenInput('subscription', subscription.reference) }}
+                                                <button type="submit" class="sc-button sc-button--quiet">{{ 'Cancel'|t('spare-change') }}</button>
+                                            </form>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </section>
+                    {% endif %}
+                </div>
+
+                <aside>
+                    {% if years|length %}
+                        <section class="sc-card">
+                            <h2>{{ 'Annual statements'|t('spare-change') }}</h2>
+                            <ul class="sc-wall">
+                                {% for year in years %}
+                                    <li><a href="{{ url(settings.portalPath ~ '/statement/' ~ year) }}">{{ year }}</a></li>
+                                {% endfor %}
+                            </ul>
+                        </section>
+                    {% endif %}
+
+                    <section class="sc-card">
+                        <h2>{{ 'Your details'|t('spare-change') }}</h2>
+                        {% set address = donor.getAddress() %}
+                        <form method="post" class="sc-form">
+                            {{ csrfInput() }}
+                            {{ actionInput('spare-change/portal/save-details') }}
+                            <div class="sc-row sc-row--2">
+                                <label class="sc-field"><span>{{ 'First name'|t('spare-change') }}</span><input class="sc-input" name="firstName" value="{{ donor.firstName }}"></label>
+                                <label class="sc-field"><span>{{ 'Last name'|t('spare-change') }}</span><input class="sc-input" name="lastName" value="{{ donor.lastName }}"></label>
+                            </div>
+                            <div class="sc-row"><label class="sc-field"><span>{{ 'Phone'|t('spare-change') }}</span><input class="sc-input" name="phone" value="{{ donor.phone }}"></label></div>
+                            <div class="sc-row"><label class="sc-field"><span>{{ 'Address'|t('spare-change') }}</span><input class="sc-input" name="address[line1]" value="{{ address.line1 ?? '' }}"></label></div>
+                            <div class="sc-row sc-row--2">
+                                <label class="sc-field"><span>{{ 'City'|t('spare-change') }}</span><input class="sc-input" name="address[city]" value="{{ address.city ?? '' }}"></label>
+                                <label class="sc-field"><span>{{ 'Postal code'|t('spare-change') }}</span><input class="sc-input" name="address[postalCode]" value="{{ address.postalCode ?? '' }}"></label>
+                            </div>
+                            <button type="submit" class="sc-button sc-button--quiet">{{ 'Save'|t('app') }}</button>
+                        </form>
+                        <p class="sc-muted">{{ 'Signed in as {email}.'|t('spare-change', { email: donor.email }) }}</p>
+                        {% if not currentUser %}
+                            <form method="post" class="sc-inline-form">
+                                {{ csrfInput() }}
+                                {{ actionInput('spare-change/portal/sign-out') }}
+                                <button type="submit" class="sc-button sc-button--quiet">{{ 'Sign out'|t('spare-change') }}</button>
+                            </form>
+                        {% endif %}
+                    </section>
+                </aside>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}
