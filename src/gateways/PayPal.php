@@ -479,8 +479,8 @@ class PayPal extends BaseGateway
             // records. Only reachable from an API response we initiated, so it can't be doubled
             // by a redelivery (those carry the cumulative breakdown and are deduplicated anyway).
             $own = $refund['amount'] ?? [];
-            $currency = (string)($own['currency_code'] ?? $own['currency'] ?? ($donation?->currency ?? ''));
-            $amount = ($donation?->refundedAmount ?? 0) + ($this->minor($own['value'] ?? $own['total'] ?? null, $currency) ?? 0);
+            $currency = (string)($own['currency_code'] ?? $own['currency'] ?? ($donation->currency ?? ''));
+            $amount = ($donation->refundedAmount ?? 0) + ($this->minor($own['value'] ?? $own['total'] ?? null, $currency) ?? 0);
         } else {
             $amount = $this->minor($value, $currency);
         }

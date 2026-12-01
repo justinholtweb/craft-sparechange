@@ -1316,7 +1316,7 @@ check('an exception while applying leaves the row failed with a 500, and retry p
     \yii\base\Event::off(Ledger::class, Ledger::EVENT_AFTER_PAY, $boom);
 
     $saved = $plugin->getSettings()->receiptPadding;
-    $failing = new class () extends \justinholtweb\sparechange\services\Ledger {
+    $failing = new class() extends \justinholtweb\sparechange\services\Ledger {
         public function apply(GatewayEvent $event): string
         {
             throw new RuntimeException('simulated outage');

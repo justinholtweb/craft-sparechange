@@ -59,7 +59,11 @@ class SettingsController extends Controller
 
     public function actionReceipts(): Response
     {
-        return $this->screen('receipts', []);
+        $settings = Plugin::getInstance()->getSettings();
+
+        return $this->screen('receipts', [
+            'example' => $settings->receiptPrefix . ($settings->receiptYearly ? date('Y') . '-' : '') . str_pad('1', max(1, $settings->receiptPadding), '0', STR_PAD_LEFT),
+        ]);
     }
 
     public function actionWebhooks(): Response

@@ -18,6 +18,6 @@ class GatewayHttpException extends RuntimeException
 {
     public function __construct(string $message, public ?HttpResponse $response = null, ?\Throwable $previous = null)
     {
-        parent::__construct($message, $response?->status ?? 0, $previous);
+        parent::__construct($message, $response->status ?? 0, $previous);
     }
 }

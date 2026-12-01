@@ -4,7 +4,7 @@
 {% set selectedSubnavItem = 'reports' %}
 
 {% macro table(rows, currency, heading) %}
-    {% set top = rows|length ? (rows|map(r => r.net)|max ?: 1) : 1 %}
+    {% set top = rows|length ? (max(rows|map(r => r.net)) ?: 1) : 1 %}
     <div class="pane">
         <h2>{{ heading }}</h2>
         {% if rows|length %}
@@ -44,7 +44,7 @@
 
     <div class="pane">
         <h2>{{ 'By month'|t('spare-change') }}</h2>
-        {% set top = monthly|length ? (monthly|max ?: 1) : 1 %}
+        {% set top = monthly|length ? (max(monthly) ?: 1) : 1 %}
         <table class="data fullwidth">
             <tbody>
             {% for month, net in monthly %}

@@ -336,7 +336,7 @@ class Donation extends Element
             return '';
         }
 
-        return $this->getFund()?->name ?? Craft::t('spare-change', 'Deleted fund');
+        return $this->getFund()->name ?? Craft::t('spare-change', 'Deleted fund');
     }
 
     public function getTributeLabel(): string

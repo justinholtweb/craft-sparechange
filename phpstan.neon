@@ -7,3 +7,6 @@ parameters:
         - src
     excludePaths:
         - src/templates
+    # Settings, project config and request data arrive untyped whatever the docblocks say; the
+    # defensive checks on them stay.
+    treatPhpDocTypesAsCertain: false

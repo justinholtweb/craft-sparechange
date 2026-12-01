@@ -43,7 +43,7 @@ class DonationForm extends Model
     /** Other currencies the donor may pick (Pro multi-currency). Levels are converted at the configured rate. */
     public array $currencies = [];
 
-    /** @var array<int,array{amount:int,label?:string}> Suggested amounts. */
+    /** @var array<int,array<string,mixed>> Suggested amounts: `amount` (minor units) and an optional `label`. */
     public array $levels = [];
 
     /** Which level is preselected, by amount. 0 = none. */

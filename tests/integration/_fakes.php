@@ -33,7 +33,7 @@ class FakeTransport implements TransportInterface
     {
         $this->routes[] = [$method, $pattern, is_callable($response)
             ? $response
-            : static fn() => new HttpResponse($status, json_encode($response))];
+            : static fn() => new HttpResponse($status, json_encode($response)), ];
     }
 
     public function request(string $method, string $url, array $options = []): HttpResponse

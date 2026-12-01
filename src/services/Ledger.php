@@ -787,10 +787,10 @@ class Ledger extends Component
             'paymentRef' => $event->paymentRef,
             'firstName' => $initial?->firstName,
             'lastName' => $initial?->lastName,
-            'email' => $initial?->email ?? $event->email,
+            'email' => $initial->email ?? $event->email,
             'phone' => $initial?->phone,
-            'isAnonymous' => $initial?->isAnonymous ?? false,
-            'giftAid' => $initial?->giftAid ?? false,
+            'isAnonymous' => $initial->isAnonymous ?? false,
+            'giftAid' => $initial->giftAid ?? false,
             'userId' => $initial?->userId,
             'needsReview' => !$matches,
             'reviewNote' => $matches ? null : Craft::t('spare-change', 'The gateway charged {amount} for a recurring gift of {expected}.', [

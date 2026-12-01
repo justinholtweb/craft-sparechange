@@ -87,9 +87,11 @@ Idempotency is layered, and every layer is enforced by the database rather than 
 
 - a webhook whose signature checked out against the gateway's secret (Stripe:
   HMAC-SHA256 over `t.payload`, constant-time compare, 5-minute tolerance, every `v1` candidate
-  tried so secret rotation works; PayPal: RSA-SHA256 over
-  `transmissionId|time|webhookId|crc32(body)` against PayPal's certificate, fetched only from
-  PayPal's own hosts over HTTPS and checked for its subject and validity dates);
+  tried so secret rotation works; PayPal: by default PayPal's own `verify-webhook-signature` API
+  with our credentials and webhook id, so no certificate trust is involved; optionally offline,
+  RSA-SHA256 over `transmissionId|time|webhookId|crc32(body)` against PayPal's certificate,
+  fetched with no redirects from PayPal's exact API hosts over HTTPS, chained to a trusted CA and
+  checked for its subject and validity dates before its key is used);
 - the response to an **authenticated API call the server itself made** (capturing a PayPal order on
   return, a CP refund, `spare-change/donations/reconcile`, the return page asking Stripe about the
   PaymentIntent it was given) — the same trust as the webhook, because the secret key made the

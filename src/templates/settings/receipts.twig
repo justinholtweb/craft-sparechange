@@ -18,7 +18,7 @@
         {{ forms.textField({ label: 'Digits'|t('spare-change'), id: 'receiptPadding', name: 'settings[receiptPadding]', value: settings.receiptPadding, type: 'number', min: 1, max: 12, size: 4, disabled: readOnly }) }}
         {{ forms.lightswitchField({ label: 'Restart every year'|t('spare-change'), id: 'receiptYearly', name: 'settings[receiptYearly]', on: settings.receiptYearly, disabled: readOnly }) }}
     </div>
-    <p class="light">{{ 'Example: {example}'|t('spare-change', { example: settings.receiptPrefix ~ (settings.receiptYearly ? now|date('Y') ~ '-' : '') ~ '1'|pad(settings.receiptPadding, '0', 'left') }) }}</p>
+    <p class="light">{{ 'Example: {example}'|t('spare-change', { example: example }) }}</p>
     {{ forms.textareaField({ label: 'Receipt footer'|t('spare-change'), instructions: 'Your tax-deductibility statement.'|t('spare-change'), id: 'receiptFooter', name: 'settings[receiptFooter]', value: settings.receiptFooter, rows: 3, disabled: readOnly }) }}
 
     <hr>

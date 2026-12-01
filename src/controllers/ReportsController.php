@@ -41,13 +41,13 @@ class ReportsController extends Controller
 
         foreach ($plugin->reports->breakdown('campaignId', $from, $to) as $row) {
             $campaign = $row['key'] !== null ? Campaign::find()->id((int)$row['key'])->status(null)->one() : null;
-            $campaigns[] = $row + ['label' => $campaign?->title ?? Craft::t('spare-change', 'No campaign')];
+            $campaigns[] = $row + ['label' => $campaign->title ?? Craft::t('spare-change', 'No campaign')];
         }
 
         $funds = [];
 
         foreach ($plugin->reports->breakdown('fundUid', $from, $to) as $row) {
-            $funds[] = $row + ['label' => $row['key'] !== null ? ($plugin->funds->getFundByUid((string)$row['key'])?->name ?? Craft::t('spare-change', 'Deleted fund')) : Craft::t('spare-change', 'Unrestricted')];
+            $funds[] = $row + ['label' => $row['key'] !== null ? ($plugin->funds->getFundByUid((string)$row['key'])->name ?? Craft::t('spare-change', 'Deleted fund')) : Craft::t('spare-change', 'Unrestricted')];
         }
 
         $gateways = [];

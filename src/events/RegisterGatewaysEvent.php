@@ -15,6 +15,6 @@ use yii\base\Event;
  */
 class RegisterGatewaysEvent extends Event
 {
-    /** @var GatewayInterface[] */
+    /** @var array<int,GatewayInterface|mixed> Anything that is not a GatewayInterface is ignored. */
     public array $gateways = [];
 }

@@ -7,8 +7,8 @@ namespace justinholtweb\sparechange\services;
 use Craft;
 use craft\base\Component;
 use craft\helpers\ArrayHelper;
-use craft\helpers\StringHelper;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
+use craft\helpers\StringHelper;
 use justinholtweb\sparechange\models\DonationForm;
 
 /**

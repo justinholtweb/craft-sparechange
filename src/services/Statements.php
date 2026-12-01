@@ -35,7 +35,7 @@ class Statements extends Component
     // =========================================================================
 
     /**
-     * @return array{year:int,donations:Donation[],totals:array<string,array{minor:int,formatted:string}>,count:int}
+     * @return array{year:int,donations:Donation[],totals:array<int,array{minor:int,formatted:string}>,count:int}
      */
     public function forDonor(Donor $donor, int $year): array
     {

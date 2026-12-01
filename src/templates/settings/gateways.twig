@@ -66,6 +66,13 @@
             {{ _self.envField('Sandbox secret'|t('spare-change'), 'paypalSandboxSecret', settings.paypalSandboxSecret) }}
             {{ _self.envField('Sandbox webhook ID'|t('spare-change'), 'paypalSandboxWebhookId', settings.paypalSandboxWebhookId) }}
         </div>
+        {{ forms.selectField({
+            label: 'Webhook verification'|t('spare-change'),
+            instructions: 'Asking PayPal is the recommended way and needs no certificate handling. The offline check verifies PayPal’s certificate (fetched only from PayPal, no redirects, chained to a trusted CA) and works if PayPal’s API is slow.'|t('spare-change'),
+            id: 'paypalWebhookVerification', name: 'settings[paypalWebhookVerification]', value: settings.paypalWebhookVerification,
+            options: [{ label: 'Ask PayPal (verify-webhook-signature API)'|t('spare-change'), value: 'api' }, { label: 'Verify the certificate offline'|t('spare-change'), value: 'certificate' }],
+            disabled: readOnly,
+        }) }}
         {{ forms.textField({ label: 'Brand name on PayPal’s page'|t('spare-change'), id: 'paypalBrandName', name: 'settings[paypalBrandName]', value: settings.paypalBrandName, disabled: readOnly }) }}
         {{ forms.copyTextField({
             label: 'Webhook endpoint'|t('spare-change'),
