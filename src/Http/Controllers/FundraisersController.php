@@ -23,7 +23,11 @@ class FundraisersController
 {
     use RespondsWithFlash;
 
-    public function __construct()
+    /**
+     * The edition and setting gate. Checked per action, not in a constructor: the router keeps a
+     * controller instance, so a constructor check would go stale in a long-running worker.
+     */
+    private function guard(): void
     {
         $plugin = Plugin::getInstance();
 
@@ -35,6 +39,8 @@ class FundraisersController
     /** The start / edit page. Anonymous visitors see a prompt to sign in. */
     public function start(Request $request, string $campaignSlug): Response
     {
+        $this->guard();
+
         $parent = Campaign::find()->slug(Query::escapeParam($campaignSlug))->topLevel()->one();
 
         if ($parent === null || ! $parent->allowFundraisers) {
@@ -62,6 +68,8 @@ class FundraisersController
 
     public function save(Request $request): Response
     {
+        $this->guard();
+
         $user = currentUserElement() ?? abort(403);
         $parent = Campaign::find()->id((int) $request->input('campaign'))->topLevel()->one();
 

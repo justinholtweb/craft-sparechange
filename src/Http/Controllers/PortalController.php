@@ -29,7 +29,11 @@ class PortalController
 {
     use RespondsWithFlash;
 
-    public function __construct()
+    /**
+     * The edition and setting gate. Checked per action, not in a constructor: the router keeps a
+     * controller instance, so a constructor check would go stale in a long-running worker.
+     */
+    private function guard(): void
     {
         $plugin = Plugin::getInstance();
 
@@ -40,6 +44,8 @@ class PortalController
 
     public function index(Request $request): Response
     {
+        $this->guard();
+
         $plugin = Plugin::getInstance();
         $key = $request->query(Portal::LINK_PARAM);
 
@@ -70,6 +76,8 @@ class PortalController
     /** Emails a one-time sign-in link. The answer is the same whether or not the address gives. */
     public function requestLink(Request $request): Response
     {
+        $this->guard();
+
         $plugin = Plugin::getInstance();
         $email = trim((string) $request->input('email'));
 
@@ -84,6 +92,8 @@ class PortalController
 
     public function signOut(): Response
     {
+        $this->guard();
+
         Plugin::getInstance()->portal->signOut();
 
         return redirect(site_url(trim(Plugin::getInstance()->getSettings()->portalPath, '/')));
@@ -92,6 +102,8 @@ class PortalController
     /** A year's statement: for the signed-in donor, or by the signed link in the email. */
     public function statement(Request $request, int $year): Response
     {
+        $this->guard();
+
         $plugin = Plugin::getInstance();
         $donor = $plugin->portal->getCurrentDonor();
         $donorId = $request->query('donor');
@@ -115,6 +127,8 @@ class PortalController
     /** Cancels one of the signed-in donor's own recurring gifts. */
     public function cancelSubscription(Request $request): Response
     {
+        $this->guard();
+
         $plugin = Plugin::getInstance();
         $donor = $plugin->portal->getCurrentDonor();
         $subscription = $plugin->subscriptions->getByReference((string) $request->input('subscription', ''));
@@ -137,6 +151,8 @@ class PortalController
     /** Updates the signed-in donor's own name, phone and address. Email is their identity; it stays. */
     public function saveDetails(Request $request): Response
     {
+        $this->guard();
+
         $donor = Plugin::getInstance()->portal->getCurrentDonor() ?? abort(404);
         $clip = static fn (mixed $value, int $length) => mb_substr(trim((string) $value), 0, $length);
 

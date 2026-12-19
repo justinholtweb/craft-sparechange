@@ -330,6 +330,26 @@ class Settings extends PluginSettings
         ];
     }
 
+    /**
+     * The settings as the settings screen and project config see them. The exchange rates are a
+     * `CODE => rate` map in the model but rows (`currency`, `rate`) for the screen's table, which
+     * fails on a map; {@see self::prepare()} turns rows back into the map on load.
+     *
+     * @return array<string, mixed>
+     */
+    #[\Override]
+    public function validationData(): array
+    {
+        $data = parent::validationData();
+        $data['exchangeRates'] = array_map(
+            static fn (string $code, string $rate) => ['currency' => $code, 'rate' => $rate],
+            array_keys($this->getExchangeRateMap()),
+            array_values($this->getExchangeRateMap()),
+        );
+
+        return $data;
+    }
+
     #[\Override]
     public function attributeLabels(): array
     {

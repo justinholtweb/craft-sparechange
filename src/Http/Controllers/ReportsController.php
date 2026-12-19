@@ -25,13 +25,19 @@ class ReportsController
     /** The Gift Aid schedule's columns, in HMRC's order. */
     private const GIFT_AID_COLUMNS = ['Title', 'First name', 'Last name', 'House name or number', 'Postcode', 'Aggregated donations', 'Sponsored event', 'Donation date', 'Amount', 'Reference'];
 
-    public function __construct()
+    /**
+     * Pro only. Checked per action, not in a constructor: the router keeps a controller instance,
+     * so a constructor check would go stale in a long-running worker.
+     */
+    private function guard(): void
     {
         abort_unless(Plugin::getInstance()->allows('reports'), 404);
     }
 
     public function index(Request $request): CpScreenResponse
     {
+        $this->guard();
+
         $plugin = Plugin::getInstance();
         [$from, $to] = $this->range($request);
 
@@ -76,6 +82,8 @@ class ReportsController
     /** The Gift Aid schedule as CSV, for HMRC's claim spreadsheet. */
     public function giftAid(Request $request): Response
     {
+        $this->guard();
+
         [$from, $to] = $this->range($request);
         $rows = Plugin::getInstance()->reports->giftAidRows($from, $to);
 

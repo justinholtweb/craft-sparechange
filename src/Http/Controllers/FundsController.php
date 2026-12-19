@@ -34,13 +34,19 @@ class FundsController
     use RequiresAdminChanges;
     use RespondsWithFlash;
 
-    public function __construct()
+    /**
+     * Pro only. Checked per action, not in a constructor: the router keeps a controller instance,
+     * so a constructor check would go stale in a long-running worker.
+     */
+    private function guard(): void
     {
         abort_unless(Plugin::getInstance()->allows('funds'), 404);
     }
 
     public function index(): CpScreenResponse
     {
+        $this->guard();
+
         $editable = $this->allowAdminChanges();
         $rows = [];
 
@@ -77,16 +83,22 @@ class FundsController
 
     public function create(): CpScreenResponse
     {
+        $this->guard();
+
         return $this->editor(new Fund);
     }
 
     public function edit(string $fundUid): CpScreenResponse
     {
+        $this->guard();
+
         return $this->editor(Plugin::getInstance()->funds->getFundByUid($fundUid) ?? abort(404));
     }
 
     public function save(Request $request): Response
     {
+        $this->guard();
+
         $this->requireAdminChanges();
         $funds = Plugin::getInstance()->funds;
         $uid = (string) $request->input('uid', '');
@@ -107,6 +119,8 @@ class FundsController
 
     public function destroy(string $fundUid): Response
     {
+        $this->guard();
+
         $this->requireAdminChanges();
         $funds = Plugin::getInstance()->funds;
         $funds->deleteFund($funds->getFundByUid($fundUid) ?? abort(404));
