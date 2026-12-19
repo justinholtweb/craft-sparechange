@@ -2,7 +2,7 @@
  # Start or edit a fundraiser page (Pro). Variables: parent, page (null when starting), user,
  # pages (the user's pages under this campaign), settings.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ 'Fundraise for {campaign}'|t('spare-change', { campaign: parent.title }) }}{% endblock %}
 

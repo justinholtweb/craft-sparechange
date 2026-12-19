@@ -5,7 +5,7 @@
  # While a payment is confirming the page polls statusUrl and reloads when it settles. Nothing
  # here marks a donation paid; only the gateway's verified answer does.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ 'Thank you'|t('spare-change') }} · {{ siteName }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}

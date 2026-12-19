@@ -458,16 +458,21 @@ class Campaign extends Element
         return cp_url('spare-change/campaigns');
     }
 
+    /*
+     * Permission checks only. Craft 6's parent methods ask the Gate, whose element policy calls
+     * these overrides again, so calling `parent::` here would recurse until memory runs out.
+     */
+
     #[Override]
     public function canView(User $user): bool
     {
-        return parent::canView($user) || $user->can(Plugin::PERMISSION_MANAGE_CAMPAIGNS) || $user->can(Plugin::PERMISSION_VIEW_DONATIONS);
+        return $user->can(Plugin::PERMISSION_MANAGE_CAMPAIGNS) || $user->can(Plugin::PERMISSION_VIEW_DONATIONS);
     }
 
     #[Override]
     public function canSave(User $user): bool
     {
-        return parent::canSave($user) || $user->can(Plugin::PERMISSION_MANAGE_CAMPAIGNS);
+        return $user->can(Plugin::PERMISSION_MANAGE_CAMPAIGNS);
     }
 
     #[Override]
@@ -479,7 +484,7 @@ class Campaign extends Element
     #[Override]
     public function canDelete(User $user): bool
     {
-        return parent::canDelete($user) || $user->can(Plugin::PERMISSION_DELETE_CAMPAIGNS);
+        return $user->can(Plugin::PERMISSION_DELETE_CAMPAIGNS);
     }
 
     #[Override]

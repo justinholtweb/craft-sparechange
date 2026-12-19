@@ -410,8 +410,16 @@ class Plugin extends BasePlugin
     #[Override]
     protected function afterInstall(): void
     {
-        if (! app(\CraftCms\Cms\ProjectConfig\ProjectConfig::class)->isApplyingExternalChanges) {
+        if (app(\CraftCms\Cms\ProjectConfig\ProjectConfig::class)->isApplyingExternalChanges) {
+            return;
+        }
+
+        // A convenience, so never a reason for the install to fail: if project config is busy,
+        // the admin creates a form under Spare Change → Settings → Donation forms instead.
+        try {
             $this->forms->createDefault($this->getSettings()->getBaseCurrency());
+        } catch (Throwable $e) {
+            Log::warning('Spare Change could not create its starter donation form: '.$e->getMessage());
         }
     }
 

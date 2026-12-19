@@ -176,7 +176,7 @@ final class SettingsUi
                 ->instructions(self::t('Failed payments from one IP in an hour before it’s blocked for the hour.')),
             Field::make(self::t('Minimum seconds on the form'), Number::make('minSubmitSeconds')->min(0)),
 
-            Heading::make('sc-privacy', self::t('Privacy')),
+            Heading::make('sc-privacy-heading', self::t('Privacy')),
             Field::make(self::t('When a donor’s user account is deleted'), Choice::make('onUserDelete')->options([
                 ['label' => self::t('Anonymize their donor record'), 'value' => Settings::ON_USER_DELETE_ANONYMIZE],
                 ['label' => self::t('Just unlink it'), 'value' => Settings::ON_USER_DELETE_DETACH],

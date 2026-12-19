@@ -4,7 +4,7 @@
  # Take it over by copying this file to templates/spare-change/_front/campaign.twig, or point the
  # "Campaign template" setting at a template of your own.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ campaign.title }} · {{ siteName }}{% endblock %}
 

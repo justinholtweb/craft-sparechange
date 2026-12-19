@@ -2,7 +2,7 @@
  # The donor portal (Pro). Variables: donor (null when nobody is signed in), donations,
  # subscriptions, years, settings.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ 'Your giving'|t('spare-change') }} · {{ siteName }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}

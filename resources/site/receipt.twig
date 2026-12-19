@@ -1,7 +1,7 @@
 {#
  # The printable receipt ("Save as PDF" from the browser). Variables: donation, organization.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ 'Receipt {number}'|t('spare-change', { number: donation.receiptNumber ?? donation.reference }) }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}

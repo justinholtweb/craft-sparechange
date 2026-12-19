@@ -2,7 +2,7 @@
  # Completes a Payment Element donation for browsers that posted the form without the inline
  # script. Variables: donation, clientSecret, stripe, returnUrl.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ 'Complete your donation'|t('spare-change') }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}

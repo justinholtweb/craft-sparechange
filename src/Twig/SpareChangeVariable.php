@@ -157,6 +157,15 @@ class SpareChangeVariable
         return Plugin::getInstance()->receipts->printUrl($donation);
     }
 
+    /**
+     * The name to extend or include for one of Spare Change's front-end templates, honouring a
+     * site's override: `{% extends craft.spareChange.template('_layout') %}`.
+     */
+    public function template(string $name): string
+    {
+        return Templates::path($name);
+    }
+
     /** A donor's statement for a year, by its signed link (Pro). */
     public function statementUrl(Donor $donor, int $year): string
     {

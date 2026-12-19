@@ -2,7 +2,7 @@
  # An annual giving statement (Pro), print-ready. Variables: donor, statement {year, donations,
  # totals, count}, organization, settings.
  #}
-{% extends 'spare-change/_front/_layout' %}
+{% extends craft.spareChange.template('_layout') %}
 
 {% block title %}{{ '{year} giving statement'|t('spare-change', { year: statement.year }) }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
