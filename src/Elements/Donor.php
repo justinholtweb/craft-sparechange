@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Elements;
 
-use craft\base\Element;
-use craft\elements\User;
-use craft\helpers\Db;
-use craft\helpers\Html;
-use craft\helpers\Json;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\User\Elements\User;
+use CraftCms\RulesetValidation\Attributes\Ruleset;
 use DateTime;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Queries\DonorQuery;
+use JustinHoltWeb\SpareChange\Elements\Validation\DonorRules;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use Override;
+use Stringable;
 
+use function CraftCms\Cms\cp_url;
 use function CraftCms\Cms\t;
 
 /**
@@ -24,81 +29,92 @@ use function CraftCms\Cms\t;
  * Most donors never have an account, so the email and name are columns rather than a user. The
  * lifetime figures are recomputed from the ledger (never incremented), so they can be rebuilt
  * at any time and a re-processed webhook cannot inflate them.
- *
- * @author Justin Holt
- * @since 5.0.0
  */
+#[Ruleset(DonorRules::class)]
 class Donor extends Element
 {
-    // Properties
-    // =========================================================================
-
     public ?int $userId = null;
+
     public ?string $email = null;
+
     public ?string $emailNormalized = null;
+
     public ?string $firstName = null;
+
     public ?string $lastName = null;
+
     public ?string $phone = null;
+
     public int $lifetimeAmount = 0;
+
     public int $donationCount = 0;
+
     public ?DateTime $firstDonationAt = null;
+
     public ?DateTime $lastDonationAt = null;
+
     public ?DateTime $giftAidDeclaredAt = null;
+
     public ?DateTime $erasureRequestedAt = null;
+
     public ?DateTime $anonymizedAt = null;
 
     /** @var array<string,string> */
-    private array $_address = [];
+    private array $address = [];
 
     /** @var array<string,string> gateway key ("stripe:test") => customer id */
-    private array $_gatewayRefs = [];
+    private array $gatewayRefs = [];
 
-    // Static Methods
-    // =========================================================================
-
+    #[Override]
     public static function displayName(): string
     {
         return t('Donor', category: 'spare-change');
     }
 
+    #[Override]
     public static function lowerDisplayName(): string
     {
         return t('donor', category: 'spare-change');
     }
 
+    #[Override]
     public static function pluralDisplayName(): string
     {
         return t('Donors', category: 'spare-change');
     }
 
+    #[Override]
     public static function pluralLowerDisplayName(): string
     {
         return t('donors', category: 'spare-change');
     }
 
+    #[Override]
     public static function refHandle(): ?string
     {
         return 'donor';
     }
 
+    #[Override]
     public static function hasStatuses(): bool
     {
         return false;
     }
 
+    #[Override]
     public static function isLocalized(): bool
     {
         return false;
     }
 
-    /**
-     * @return DonorQuery
-     */
+    #[Override]
     public static function find(): DonorQuery
     {
-        return new DonorQuery(static::class);
+        return new DonorQuery;
     }
 
+    /** @return array<int, mixed> */
+    #[Override]
     protected static function defineSources(string $context): array
     {
         return [
@@ -108,6 +124,8 @@ class Donor extends Element
         ];
     }
 
+    /** @return array<string, array{label: string}> */
+    #[Override]
     protected static function defineTableAttributes(): array
     {
         return [
@@ -121,40 +139,50 @@ class Donor extends Element
         ];
     }
 
+    /** @return string[] */
+    #[Override]
     protected static function defineDefaultTableAttributes(string $source): array
     {
         return ['email', 'lifetime', 'donationCount', 'lastDonationAt'];
     }
 
+    /** @return array<int|string, mixed> */
+    #[Override]
     protected static function defineSortOptions(): array
     {
+        $t = Tables::DONORS;
+
         return [
-            ['label' => t('Last name', category: 'spare-change'), 'orderBy' => 'sparechange_donors.lastName', 'attribute' => 'lastName'],
-            ['label' => t('Email'), 'orderBy' => 'sparechange_donors.email', 'attribute' => 'email'],
-            ['label' => t('Lifetime giving', category: 'spare-change'), 'orderBy' => 'sparechange_donors.lifetimeAmount', 'attribute' => 'lifetime'],
-            ['label' => t('Donations', category: 'spare-change'), 'orderBy' => 'sparechange_donors.donationCount', 'attribute' => 'donationCount'],
-            ['label' => t('Last gift', category: 'spare-change'), 'orderBy' => 'sparechange_donors.lastDonationAt', 'attribute' => 'lastDonationAt'],
+            ['label' => t('Last name', category: 'spare-change'), 'orderBy' => "$t.lastName", 'attribute' => 'lastName'],
+            ['label' => t('Email'), 'orderBy' => "$t.email", 'attribute' => 'email'],
+            ['label' => t('Lifetime giving', category: 'spare-change'), 'orderBy' => "$t.lifetimeAmount", 'attribute' => 'lifetime', 'defaultDir' => 'desc'],
+            ['label' => t('Donations', category: 'spare-change'), 'orderBy' => "$t.donationCount", 'attribute' => 'donationCount', 'defaultDir' => 'desc'],
+            ['label' => t('Last gift', category: 'spare-change'), 'orderBy' => "$t.lastDonationAt", 'attribute' => 'lastDonationAt', 'defaultDir' => 'desc'],
             'dateCreated' => t('Date Created'),
         ];
     }
 
+    /** @return string[] */
+    #[Override]
     protected static function defineSearchableAttributes(): array
     {
         return ['email', 'firstName', 'lastName'];
     }
 
-    /**
-     * Lower-cased, trimmed — the one identity key for a donor.
-     */
+    /** Donors are never deleted from the index: erasure is anonymization, which keeps the ledger whole. */
+    #[Override]
+    protected static function defineActions(string $source): array
+    {
+        return [];
+    }
+
+    /** Lower-cased and trimmed: the one identity key for a donor. */
     public static function normalizeEmail(?string $email): ?string
     {
-        $email = mb_strtolower(trim((string)$email));
+        $email = mb_strtolower(trim((string) $email));
 
         return $email !== '' ? $email : null;
     }
-
-    // Public Methods
-    // =========================================================================
 
     public function getName(): string
     {
@@ -162,48 +190,46 @@ class Donor extends Element
             return t('Anonymized donor', category: 'spare-change');
         }
 
-        $name = trim(($this->firstName ?? '') . ' ' . ($this->lastName ?? ''));
+        $name = trim(($this->firstName ?? '').' '.($this->lastName ?? ''));
 
-        return $name !== '' ? $name : (string)$this->email;
+        return $name !== '' ? $name : (string) $this->email;
     }
 
     /** @return array<string,string> */
     public function getAddress(): array
     {
-        return $this->_address;
+        return $this->address;
     }
 
     public function setAddress(mixed $value): void
     {
-        $value = is_string($value) ? Json::decodeIfJson($value) : $value;
-        $this->_address = is_array($value) ? array_map('strval', array_filter($value, 'is_scalar')) : [];
+        $this->address = self::stringMap($value);
     }
 
     /** @return array<string,string> */
     public function getGatewayRefs(): array
     {
-        return $this->_gatewayRefs;
+        return $this->gatewayRefs;
     }
 
     public function setGatewayRefs(mixed $value): void
     {
-        $value = is_string($value) ? Json::decodeIfJson($value) : $value;
-        $this->_gatewayRefs = is_array($value) ? array_map('strval', array_filter($value, 'is_scalar')) : [];
+        $this->gatewayRefs = self::stringMap($value);
     }
 
     public function getGatewayRef(string $key): ?string
     {
-        return $this->_gatewayRefs[$key] ?? null;
+        return $this->gatewayRefs[$key] ?? null;
     }
 
     public function setGatewayRef(string $key, string $ref): void
     {
-        $this->_gatewayRefs[$key] = $ref;
+        $this->gatewayRefs[$key] = $ref;
     }
 
     public function getUser(): ?User
     {
-        return $this->userId !== null ? Craft::$app->getUsers()->getUserById($this->userId) : null;
+        return $this->userId !== null ? Users::getUserById($this->userId) : null;
     }
 
     public function getLifetime(): string
@@ -216,121 +242,101 @@ class Donor extends Element
         return $this->anonymizedAt !== null;
     }
 
+    #[Override]
     public function getPostEditUrl(): ?string
     {
-        return UrlHelper::cpUrl('spare-change/donors');
+        return cp_url('spare-change/donors');
     }
 
-    // Authorization
-    // -------------------------------------------------------------------------
-
+    #[Override]
     public function canView(User $user): bool
     {
         return $user->can(Plugin::PERMISSION_VIEW_DONORS);
     }
 
+    #[Override]
     public function canSave(User $user): bool
     {
         return $user->can(Plugin::PERMISSION_MANAGE_DONORS);
     }
 
+    #[Override]
     public function canDelete(User $user): bool
     {
         return false;
     }
 
+    #[Override]
     public function canDuplicate(User $user): bool
     {
         return false;
     }
 
-    // Events
-    // -------------------------------------------------------------------------
-
-    public function beforeValidate(): bool
-    {
-        $this->emailNormalized = self::normalizeEmail($this->email);
-
-        return parent::beforeValidate();
-    }
-
+    #[Override]
     public function afterSave(bool $isNew): void
     {
-        if (!$this->propagating) {
-            $now = Db::prepareDateForDb(new DateTime());
+        if (! $this->propagating) {
+            $this->emailNormalized = self::normalizeEmail($this->email);
+            $now = Query::prepareDateForDb(new DateTime);
             $columns = [
                 'userId' => $this->userId,
                 'email' => $this->email,
-                'emailNormalized' => self::normalizeEmail($this->email),
+                'emailNormalized' => $this->emailNormalized,
                 'firstName' => $this->firstName,
                 'lastName' => $this->lastName,
                 'phone' => $this->phone,
-                'address' => $this->_address !== [] ? Json::encode($this->_address) : null,
-                'gatewayRefs' => $this->_gatewayRefs !== [] ? Json::encode($this->_gatewayRefs) : null,
-                'giftAidDeclaredAt' => Db::prepareDateForDb($this->giftAidDeclaredAt),
-                'erasureRequestedAt' => Db::prepareDateForDb($this->erasureRequestedAt),
-                'anonymizedAt' => Db::prepareDateForDb($this->anonymizedAt),
+                'address' => $this->address !== [] ? json_encode($this->address, JSON_THROW_ON_ERROR) : null,
+                'gatewayRefs' => $this->gatewayRefs !== [] ? json_encode($this->gatewayRefs, JSON_THROW_ON_ERROR) : null,
+                'giftAidDeclaredAt' => Query::prepareDateForDb($this->giftAidDeclaredAt),
+                'erasureRequestedAt' => Query::prepareDateForDb($this->erasureRequestedAt),
+                'anonymizedAt' => Query::prepareDateForDb($this->anonymizedAt),
                 'dateUpdated' => $now,
             ];
 
-            $exists = (new \craft\db\Query())->from(Table::DONORS)->where(['id' => $this->id])->exists();
-
-            if ($exists) {
-                Db::update(Table::DONORS, $columns, ['id' => $this->id]);
+            if (DB::table(Tables::DONORS)->where('id', $this->id)->exists()) {
+                DB::table(Tables::DONORS)->where('id', $this->id)->update($columns);
             } else {
-                Db::insert(Table::DONORS, $columns + ['id' => $this->id, 'dateCreated' => $now]);
+                DB::table(Tables::DONORS)->insert($columns + ['id' => $this->id, 'dateCreated' => $now]);
             }
         }
 
         parent::afterSave($isNew);
     }
 
-    // Protected Methods
-    // =========================================================================
-
-    protected function defineRules(): array
-    {
-        $rules = parent::defineRules();
-        $rules[] = [['email', 'firstName', 'lastName', 'phone', 'address'], 'safe'];
-        $rules[] = [['email'], 'email', 'skipOnEmpty' => true];
-        $rules[] = [['firstName', 'lastName', 'email'], 'string', 'max' => 255];
-        $rules[] = [['emailNormalized'], function(string $attribute) {
-            if ($this->emailNormalized === null) {
-                return;
-            }
-
-            $taken = (new \craft\db\Query())
-                ->from(Table::DONORS)
-                ->where(['emailNormalized' => $this->emailNormalized])
-                ->andFilterWhere(['not', ['id' => $this->id]])
-                ->exists();
-
-            if ($taken) {
-                $this->addError('email', t('Another donor already uses this email address.', category: 'spare-change'));
-            }
-        }];
-
-        return $rules;
-    }
-
+    #[Override]
     protected function uiLabel(): ?string
     {
         return $this->getName();
     }
 
+    #[Override]
     protected function cpEditUrl(): ?string
     {
-        return UrlHelper::cpUrl('spare-change/donors/' . $this->id);
+        return cp_url('spare-change/donors/'.$this->id);
     }
 
-    protected function attributeHtml(string $attribute): string
+    #[Override]
+    protected function attributeHtml(string $attribute): string|Stringable
     {
         return match ($attribute) {
-            'email' => Html::encode((string)$this->email),
-            'lifetime' => Html::encode($this->getLifetime()),
-            'donationCount' => (string)$this->donationCount,
-            'user' => ($u = $this->getUser()) !== null ? Html::a(Html::encode((string)$u->username), $u->getCpEditUrl()) : '',
+            'email' => e((string) $this->email),
+            'lifetime' => e($this->getLifetime()),
+            'donationCount' => (string) $this->donationCount,
+            'user' => ($u = $this->getUser()) !== null
+                ? new HtmlString(sprintf('<a href="%s">%s</a>', e((string) $u->getCpEditUrl()), e((string) $u->username)))
+                : '',
             default => parent::attributeHtml($attribute),
         };
+    }
+
+    /** @return array<string,string> */
+    private static function stringMap(mixed $value): array
+    {
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : [];
+        }
+
+        return is_array($value) ? array_map('strval', array_filter($value, 'is_scalar')) : [];
     }
 }

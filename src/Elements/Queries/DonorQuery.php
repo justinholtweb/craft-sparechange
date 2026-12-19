@@ -4,35 +4,71 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Elements\Queries;
 
-use craft\elements\db\ElementQuery;
-use craft\helpers\Db;
+use CraftCms\Cms\Element\Enums\ElementQueryParamType;
+use CraftCms\Cms\Element\Queries\Attributes\ElementQueryParam;
+use CraftCms\Cms\Element\Queries\ElementQuery;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donor;
+use Override;
 
 /**
  * Donor queries.
  *
- * @method Donor[]|array all($db = null)
- * @method Donor|array|null one($db = null)
- * @extends ElementQuery<int,Donor>
- *
- * @author Justin Holt
- * @since 5.0.0
+ * @extends ElementQuery<Donor>
  */
 class DonorQuery extends ElementQuery
 {
-    // Properties
-    // =========================================================================
+    public const COLUMNS = [
+        'userId', 'email', 'emailNormalized', 'firstName', 'lastName', 'phone', 'address',
+        'gatewayRefs', 'lifetimeAmount', 'donationCount', 'firstDonationAt', 'lastDonationAt',
+        'giftAidDeclaredAt', 'erasureRequestedAt', 'anonymizedAt',
+    ];
+
+    #[Override]
+    protected string $table = Tables::DONORS;
 
     public mixed $email = null;
+
     public mixed $userId = null;
+
     public mixed $hasUser = null;
+
     public mixed $anonymized = null;
+
     public mixed $erasureRequested = null;
 
-    // Public Methods
-    // =========================================================================
+    /** @param array<string, mixed> $config */
+    public function __construct(array $config = [])
+    {
+        parent::__construct(Donor::class, $config);
 
-    /** Matches the normalised email exactly (case-insensitive by construction). */
+        $this->query->addSelect(array_map(
+            static fn (string $column) => Tables::DONORS.".$column as $column",
+            self::COLUMNS,
+        ));
+
+        $this->beforeQuery(static function (self $query): void {
+            $t = Tables::DONORS;
+
+            // Exact match on the normalised column, never a parsed param: an email containing `*`
+            // or starting with `not ` must not become a wildcard or a negation.
+            if (is_string($query->email) && $query->email !== '') {
+                $query->where("$t.emailNormalized", Donor::normalizeEmail($query->email));
+            }
+
+            if ($query->userId !== null) {
+                $query->whereNumericParam("$t.userId", $query->userId);
+            }
+
+            foreach (['hasUser' => 'userId', 'anonymized' => 'anonymizedAt', 'erasureRequested' => 'erasureRequestedAt'] as $param => $column) {
+                if ($query->$param !== null) {
+                    $query->$param ? $query->whereNotNull("$t.$column") : $query->whereNull("$t.$column");
+                }
+            }
+        });
+    }
+
+    #[ElementQueryParam(ElementQueryParamType::String, 'Narrows the results to the donor with this email address (case-insensitive, exact).')]
     public function email(mixed $value): static
     {
         $this->email = $value;
@@ -40,6 +76,7 @@ class DonorQuery extends ElementQuery
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::IntOrInts, 'Narrows the results by linked user ID.')]
     public function userId(mixed $value): static
     {
         $this->userId = $value;
@@ -47,6 +84,7 @@ class DonorQuery extends ElementQuery
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::NullableBoolean, 'Narrows the results to donors with a user account, or without one.')]
     public function hasUser(mixed $value = true): static
     {
         $this->hasUser = $value;
@@ -54,6 +92,7 @@ class DonorQuery extends ElementQuery
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::NullableBoolean, 'Narrows the results to anonymized donors, or not.')]
     public function anonymized(mixed $value = true): static
     {
         $this->anonymized = $value;
@@ -66,55 +105,5 @@ class DonorQuery extends ElementQuery
         $this->erasureRequested = $value;
 
         return $this;
-    }
-
-    // Protected Methods
-    // =========================================================================
-
-    protected function beforePrepare(): bool
-    {
-        $this->joinElementTable('sparechange_donors');
-
-        $this->query->addSelect([
-            'sparechange_donors.userId',
-            'sparechange_donors.email',
-            'sparechange_donors.emailNormalized',
-            'sparechange_donors.firstName',
-            'sparechange_donors.lastName',
-            'sparechange_donors.phone',
-            'sparechange_donors.address',
-            'sparechange_donors.gatewayRefs',
-            'sparechange_donors.lifetimeAmount',
-            'sparechange_donors.donationCount',
-            'sparechange_donors.firstDonationAt',
-            'sparechange_donors.lastDonationAt',
-            'sparechange_donors.giftAidDeclaredAt',
-            'sparechange_donors.erasureRequestedAt',
-            'sparechange_donors.anonymizedAt',
-        ]);
-
-        if (is_string($this->email) && $this->email !== '') {
-            // Exact match on the normalised column, never a parsed param: an email containing `*`
-            // or starting with `not ` must not become a wildcard or a negation.
-            $this->subQuery->andWhere(['sparechange_donors.emailNormalized' => Donor::normalizeEmail($this->email)]);
-        }
-
-        if ($this->userId !== null) {
-            $this->subQuery->andWhere(Db::parseParam('sparechange_donors.userId', $this->userId));
-        }
-
-        if ($this->hasUser !== null) {
-            $this->subQuery->andWhere($this->hasUser ? ['not', ['sparechange_donors.userId' => null]] : ['sparechange_donors.userId' => null]);
-        }
-
-        if ($this->anonymized !== null) {
-            $this->subQuery->andWhere($this->anonymized ? ['not', ['sparechange_donors.anonymizedAt' => null]] : ['sparechange_donors.anonymizedAt' => null]);
-        }
-
-        if ($this->erasureRequested !== null) {
-            $this->subQuery->andWhere($this->erasureRequested ? ['not', ['sparechange_donors.erasureRequestedAt' => null]] : ['sparechange_donors.erasureRequestedAt' => null]);
-        }
-
-        return parent::beforePrepare();
     }
 }

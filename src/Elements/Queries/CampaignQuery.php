@@ -4,39 +4,83 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Elements\Queries;
 
-use craft\elements\db\ElementQuery;
-use craft\helpers\Db;
+use Closure;
+use CraftCms\Cms\Element\Enums\ElementQueryParamType;
+use CraftCms\Cms\Element\Queries\Attributes\ElementQueryParam;
+use CraftCms\Cms\Element\Queries\ElementQuery;
+use CraftCms\Cms\Support\Query;
 use DateTime;
+use Illuminate\Database\Query\Builder;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
+use Override;
 
 /**
- * Campaign queries.
+ * Campaign queries. Statuses are `live`, `upcoming`, `ended`, `pendingApproval` (a fundraiser page
+ * waiting for staff) and `disabled`.
  *
- * Params are typed `mixed` and normalised in {@see beforePrepare()}: Craft builds element-index
- * sources by assigning straight to public properties, so a narrower type would fatal on a source
- * that passes `':empty:'`.
- *
- * @method Campaign[]|array all($db = null)
- * @method Campaign|array|null one($db = null)
- * @extends ElementQuery<int,Campaign>
- *
- * @author Justin Holt
- * @since 5.0.0
+ * @extends ElementQuery<Campaign>
  */
 class CampaignQuery extends ElementQuery
 {
-    // Properties
-    // =========================================================================
+    public const COLUMNS = [
+        'parentId', 'ownerId', 'formUid', 'goalType', 'goalAmount', 'goalCount', 'startDate',
+        'endDate', 'acceptDonations', 'allowFundraisers', 'approveFundraisers', 'story',
+        'raisedAmount', 'donationCount', 'donorCount',
+    ];
+
+    #[Override]
+    protected string $table = Tables::CAMPAIGNS;
 
     public mixed $parentId = null;
+
+    /** `true`: campaigns only; `false`: fundraiser pages only. */
+    public ?bool $topLevel = null;
+
     public mixed $ownerId = null;
+
     public mixed $formUid = null;
+
     public mixed $acceptDonations = null;
+
     public mixed $allowFundraisers = null;
 
-    // Public Methods
-    // =========================================================================
+    /** @param array<string, mixed> $config */
+    public function __construct(array $config = [])
+    {
+        parent::__construct(Campaign::class, $config);
 
+        $this->query->addSelect(array_map(
+            static fn (string $column) => Tables::CAMPAIGNS.".$column as $column",
+            self::COLUMNS,
+        ));
+
+        $this->beforeQuery(static function (self $query): void {
+            $t = Tables::CAMPAIGNS;
+
+            if ($query->topLevel !== null) {
+                $query->topLevel ? $query->whereNull("$t.parentId") : $query->whereNotNull("$t.parentId");
+            }
+
+            foreach (['parentId', 'ownerId'] as $param) {
+                if ($query->$param !== null) {
+                    $query->whereNumericParam("$t.$param", $query->$param);
+                }
+            }
+
+            if ($query->formUid !== null) {
+                $query->whereParam("$t.formUid", $query->formUid);
+            }
+
+            foreach (['acceptDonations', 'allowFundraisers'] as $bool) {
+                if ($query->$bool !== null) {
+                    $query->where("$t.$bool", (bool) $query->$bool);
+                }
+            }
+        });
+    }
+
+    #[ElementQueryParam(ElementQueryParamType::IntOrInts, 'Narrows the results to fundraiser pages under these campaigns.')]
     public function parentId(mixed $value): static
     {
         $this->parentId = $value;
@@ -44,14 +88,16 @@ class CampaignQuery extends ElementQuery
         return $this;
     }
 
-    /** Only top-level campaigns (not fundraiser pages). */
-    public function topLevel(bool $value = true): static
+    /** Campaigns only (`true`), or fundraiser pages only (`false`). */
+    #[ElementQueryParam(ElementQueryParamType::NullableBoolean, 'Narrows the results to campaigns (true) or to fundraiser pages (false).')]
+    public function topLevel(?bool $value = true): static
     {
-        $this->parentId = $value ? ':empty:' : ':notempty:';
+        $this->topLevel = $value;
 
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::IntOrInts, 'Narrows the results to fundraiser pages owned by these users.')]
     public function ownerId(mixed $value): static
     {
         $this->ownerId = $value;
@@ -59,6 +105,7 @@ class CampaignQuery extends ElementQuery
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::StringOrStrings, 'Narrows the results by donation form UID.')]
     public function formUid(mixed $value): static
     {
         $this->formUid = $value;
@@ -66,6 +113,7 @@ class CampaignQuery extends ElementQuery
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::NullableBoolean, 'Narrows the results to campaigns taking donations, or not.')]
     public function acceptDonations(mixed $value = true): static
     {
         $this->acceptDonations = $value;
@@ -73,6 +121,7 @@ class CampaignQuery extends ElementQuery
         return $this;
     }
 
+    #[ElementQueryParam(ElementQueryParamType::NullableBoolean, 'Narrows the results to campaigns that allow fundraiser pages, or not.')]
     public function allowFundraisers(mixed $value = true): static
     {
         $this->allowFundraisers = $value;
@@ -80,73 +129,23 @@ class CampaignQuery extends ElementQuery
         return $this;
     }
 
-    // Protected Methods
-    // =========================================================================
-
-    protected function beforePrepare(): bool
+    #[Override]
+    protected function statusCondition(string $status): Closure
     {
-        $this->joinElementTable('sparechange_campaigns');
-
-        $this->query->addSelect([
-            'sparechange_campaigns.parentId',
-            'sparechange_campaigns.ownerId',
-            'sparechange_campaigns.formUid',
-            'sparechange_campaigns.goalType',
-            'sparechange_campaigns.goalAmount',
-            'sparechange_campaigns.goalCount',
-            'sparechange_campaigns.startDate',
-            'sparechange_campaigns.endDate',
-            'sparechange_campaigns.acceptDonations',
-            'sparechange_campaigns.allowFundraisers',
-            'sparechange_campaigns.approveFundraisers',
-            'sparechange_campaigns.story',
-            'sparechange_campaigns.raisedAmount',
-            'sparechange_campaigns.donationCount',
-            'sparechange_campaigns.donorCount',
-        ]);
-
-        if ($this->parentId !== null) {
-            $this->subQuery->andWhere(Db::parseParam('sparechange_campaigns.parentId', $this->parentId));
-        }
-
-        if ($this->ownerId !== null) {
-            $this->subQuery->andWhere(Db::parseParam('sparechange_campaigns.ownerId', $this->ownerId));
-        }
-
-        if ($this->formUid !== null) {
-            $this->subQuery->andWhere(Db::parseParam('sparechange_campaigns.formUid', $this->formUid));
-        }
-
-        if ($this->acceptDonations !== null) {
-            $this->subQuery->andWhere(Db::parseBooleanParam('sparechange_campaigns.acceptDonations', (bool)$this->acceptDonations));
-        }
-
-        if ($this->allowFundraisers !== null) {
-            $this->subQuery->andWhere(Db::parseBooleanParam('sparechange_campaigns.allowFundraisers', (bool)$this->allowFundraisers));
-        }
-
-        return parent::beforePrepare();
-    }
-
-    protected function statusCondition(string $status): mixed
-    {
-        $now = Db::prepareDateForDb(new DateTime());
-        $enabled = ['elements.enabled' => true, 'elements_sites.enabled' => true];
+        $now = Query::prepareDateForDb(new DateTime);
+        $t = Tables::CAMPAIGNS;
+        $enabled = static fn (Builder $q) => $q->where('elements.enabled', true)->where('elements_sites.enabled', true);
 
         return match ($status) {
-            Campaign::STATUS_LIVE => [
-                'and',
-                $enabled,
-                ['or', ['sparechange_campaigns.startDate' => null], ['<=', 'sparechange_campaigns.startDate', $now]],
-                ['or', ['sparechange_campaigns.endDate' => null], ['>', 'sparechange_campaigns.endDate', $now]],
-            ],
-            Campaign::STATUS_UPCOMING => ['and', $enabled, ['>', 'sparechange_campaigns.startDate', $now]],
-            Campaign::STATUS_ENDED => ['and', $enabled, ['<=', 'sparechange_campaigns.endDate', $now]],
-            Campaign::STATUS_PENDING_APPROVAL => [
-                'and',
-                ['elements.enabled' => false],
-                ['not', ['sparechange_campaigns.parentId' => null]],
-            ],
+            Campaign::STATUS_LIVE => static fn (Builder $q) => $q
+                ->where($enabled)
+                ->where(fn (Builder $q) => $q->whereNull("$t.startDate")->orWhere("$t.startDate", '<=', $now))
+                ->where(fn (Builder $q) => $q->whereNull("$t.endDate")->orWhere("$t.endDate", '>', $now)),
+            Campaign::STATUS_UPCOMING => static fn (Builder $q) => $q->where($enabled)->where("$t.startDate", '>', $now),
+            Campaign::STATUS_ENDED => static fn (Builder $q) => $q->where($enabled)->where("$t.endDate", '<=', $now),
+            Campaign::STATUS_PENDING_APPROVAL => static fn (Builder $q) => $q
+                ->where('elements.enabled', false)
+                ->whereNotNull("$t.parentId"),
             default => parent::statusCondition($status),
         };
     }

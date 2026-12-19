@@ -4,141 +4,162 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Elements;
 
-use craft\base\Element;
-use craft\elements\User;
-use craft\helpers\Cp;
-use craft\helpers\Db;
-use craft\helpers\Html;
-use craft\helpers\UrlHelper;
-use craft\models\FieldLayout;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\Element\ElementHelper;
+use CraftCms\Cms\FieldLayout\FieldLayout;
+use CraftCms\Cms\Route\ControllerRoute;
+use CraftCms\Cms\Support\DateTimeHelper;
+use CraftCms\Cms\Support\Facades\Fields;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\Ui\Controls\Choice;
+use CraftCms\Cms\Ui\Controls\DateTime as DateTimeControl;
+use CraftCms\Cms\Ui\Controls\Lightswitch;
+use CraftCms\Cms\Ui\Controls\Number;
+use CraftCms\Cms\Ui\Controls\Slug;
+use CraftCms\Cms\Ui\Controls\Text;
+use CraftCms\Cms\Ui\Controls\Textarea;
+use CraftCms\Cms\Ui\Enums\ControlMode;
+use CraftCms\Cms\Ui\Nodes\Field;
+use CraftCms\Cms\User\Elements\User;
+use CraftCms\RulesetValidation\Attributes\Ruleset;
 use DateTime;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
+use InvalidArgumentException;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Queries\CampaignQuery;
+use JustinHoltWeb\SpareChange\Elements\Validation\CampaignRules;
 use JustinHoltWeb\SpareChange\Enums\GoalType;
 use JustinHoltWeb\SpareChange\Helpers\Money;
+use JustinHoltWeb\SpareChange\Http\Controllers\FrontController;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use Override;
+use Stringable;
 
+use function CraftCms\Cms\cp_url;
 use function CraftCms\Cms\t;
 
 /**
- * A fundraising campaign: a page, a goal and a running total.
+ * A fundraising campaign, or (Pro) a supporter's fundraiser page under one.
  *
- * Content, not configuration — fundraising staff create campaigns in production, and in Pro
- * supporters create their own peer-to-peer pages, which are campaigns with a `parentId`. A
- * fundraiser page's gifts count towards its own goal *and* its parent's.
- *
- * The totals (`raisedAmount`, `donationCount`, `donorCount`) are denormalised and recomputed from
- * the ledger whenever a donation to the campaign changes state, so a progress bar is one column
- * read and the number is always derivable again from the donations.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * Totals (`raisedAmount`, `donationCount`, `donorCount`) are recomputed from the ledger by
+ * {@see \JustinHoltWeb\SpareChange\Services\Campaigns::recalculate()}, never incremented, and the
+ * element save never writes them. A fundraiser page's gifts also count towards its parent.
  */
+#[Ruleset(CampaignRules::class)]
 class Campaign extends Element
 {
-    // Constants
-    // =========================================================================
-
     public const STATUS_LIVE = 'live';
+
     public const STATUS_UPCOMING = 'upcoming';
+
     public const STATUS_ENDED = 'ended';
+
     public const STATUS_PENDING_APPROVAL = 'pendingApproval';
 
-    // Properties
-    // =========================================================================
+    /** What the element editor may set. Totals, the parent and the owner never come from a post. */
+    public const EDITABLE = [
+        'title', 'slug', 'enabled', 'formUid', 'goalType', 'goalAmountDecimal', 'goalCount',
+        'startDate', 'endDate', 'acceptDonations', 'allowFundraisers', 'approveFundraisers', 'story',
+    ];
 
-    /** The parent campaign, for a peer-to-peer fundraiser page. */
     public ?int $parentId = null;
 
-    /** The user who owns a fundraiser page. */
     public ?int $ownerId = null;
 
-    /** The donation form this campaign's page uses (uid of a form in project config). */
     public ?string $formUid = null;
 
     public string $goalType = 'amount';
 
-    /** Goal in the base currency's minor units, for amount goals. */
     public int $goalAmount = 0;
 
-    /** Goal for donation- and donor-count goals. */
     public int $goalCount = 0;
 
     public ?DateTime $startDate = null;
+
     public ?DateTime $endDate = null;
+
     public bool $acceptDonations = true;
 
-    /** Supporters may start fundraiser pages under this campaign (Pro). */
     public bool $allowFundraisers = false;
 
-    /** New fundraiser pages wait for a member of staff before going live. */
     public bool $approveFundraisers = true;
 
-    /** Plain-text story, used by fundraiser pages (which have no field layout of their own). */
     public ?string $story = null;
 
     public int $raisedAmount = 0;
+
     public int $donationCount = 0;
+
     public int $donorCount = 0;
 
-    /** Set when the editor posted a goal that isn't an amount; reported by validation. */
-    private bool $_goalAmountInvalid = false;
+    /** Set when a posted goal amount couldn't be read; the rules report it. */
+    public bool $goalAmountInvalid = false;
 
-    // Static Methods
-    // =========================================================================
-
+    #[Override]
     public static function displayName(): string
     {
         return t('Campaign', category: 'spare-change');
     }
 
+    #[Override]
     public static function lowerDisplayName(): string
     {
         return t('campaign', category: 'spare-change');
     }
 
+    #[Override]
     public static function pluralDisplayName(): string
     {
         return t('Campaigns', category: 'spare-change');
     }
 
+    #[Override]
     public static function pluralLowerDisplayName(): string
     {
         return t('campaigns', category: 'spare-change');
     }
 
+    #[Override]
     public static function refHandle(): ?string
     {
         return 'campaign';
     }
 
+    #[Override]
     public static function hasTitles(): bool
     {
         return true;
     }
 
+    #[Override]
     public static function hasUris(): bool
     {
         return true;
     }
 
+    #[Override]
     public static function isLocalized(): bool
     {
         return false;
     }
 
+    #[Override]
     public static function hasStatuses(): bool
     {
         return true;
     }
 
-    /** Drafts give the editor autosave and a fresh-draft "New campaign" flow. */
+    #[Override]
     public static function hasDrafts(): bool
     {
         return true;
     }
 
+    /** @return array<string, array{label: string, color: string}> */
+    #[Override]
     public static function statuses(): array
     {
         return [
@@ -150,30 +171,30 @@ class Campaign extends Element
         ];
     }
 
-    /**
-     * @return CampaignQuery
-     */
+    #[Override]
     public static function find(): CampaignQuery
     {
-        return new CampaignQuery(static::class);
+        return new CampaignQuery;
     }
 
+    /** @return array<int, mixed> */
+    #[Override]
     protected static function defineSources(string $context): array
     {
         $sources = [
             [
                 'key' => '*',
                 'label' => t('All campaigns', category: 'spare-change'),
-                'criteria' => ['parentId' => ':empty:'],
+                'criteria' => ['topLevel' => true],
                 'defaultSort' => ['dateCreated', 'desc'],
             ],
         ];
 
-        if (Plugin::getInstance()?->isPro()) {
+        if (Plugin::getInstance()->isPro()) {
             $sources[] = [
                 'key' => 'fundraisers',
                 'label' => t('Fundraiser pages', category: 'spare-change'),
-                'criteria' => ['parentId' => ':notempty:'],
+                'criteria' => ['topLevel' => false],
                 'defaultSort' => ['dateCreated', 'desc'],
             ];
         }
@@ -181,6 +202,8 @@ class Campaign extends Element
         return $sources;
     }
 
+    /** @return array<string, array{label: string}> */
+    #[Override]
     protected static function defineTableAttributes(): array
     {
         return [
@@ -197,6 +220,8 @@ class Campaign extends Element
         ];
     }
 
+    /** @return string[] */
+    #[Override]
     protected static function defineDefaultTableAttributes(string $source): array
     {
         return $source === 'fundraisers'
@@ -204,48 +229,44 @@ class Campaign extends Element
             : ['raised', 'progress', 'donationCount', 'donorCount', 'endDate'];
     }
 
+    /** @return array<int|string, mixed> */
+    #[Override]
     protected static function defineSortOptions(): array
     {
+        $t = Tables::CAMPAIGNS;
+
         return [
             'title' => t('Title'),
-            [
-                'label' => t('Raised', category: 'spare-change'),
-                'orderBy' => 'sparechange_campaigns.raisedAmount',
-                'attribute' => 'raised',
-            ],
-            [
-                'label' => t('Donations', category: 'spare-change'),
-                'orderBy' => 'sparechange_campaigns.donationCount',
-                'attribute' => 'donationCount',
-            ],
-            [
-                'label' => t('Ends', category: 'spare-change'),
-                'orderBy' => 'sparechange_campaigns.endDate',
-                'attribute' => 'endDate',
-            ],
+            ['label' => t('Raised', category: 'spare-change'), 'orderBy' => "$t.raisedAmount", 'attribute' => 'raised', 'defaultDir' => 'desc'],
+            ['label' => t('Donations', category: 'spare-change'), 'orderBy' => "$t.donationCount", 'attribute' => 'donationCount', 'defaultDir' => 'desc'],
+            ['label' => t('Ends', category: 'spare-change'), 'orderBy' => "$t.endDate", 'attribute' => 'endDate'],
             'dateCreated' => t('Date Created'),
         ];
     }
 
+    /** @return string[] */
+    #[Override]
     protected static function defineSearchableAttributes(): array
     {
         return ['story'];
     }
 
-    // Public Methods
-    // =========================================================================
-
+    /**
+     * Live / upcoming / ended come from the dates; a disabled fundraiser page is waiting for
+     * approval.
+     */
+    #[Override]
     public function getStatus(): ?string
     {
         $status = parent::getStatus();
 
         if ($status !== self::STATUS_ENABLED) {
-            return $this->parentId !== null && $status === self::STATUS_DISABLED && !$this->getIsApproved()
+            return $this->parentId !== null && $status === self::STATUS_DISABLED && ! $this->getIsApproved()
                 ? self::STATUS_PENDING_APPROVAL
                 : $status;
         }
 
-        $now = new DateTime();
+        $now = new DateTime;
 
         if ($this->startDate !== null && $this->startDate > $now) {
             return self::STATUS_UPCOMING;
@@ -258,19 +279,15 @@ class Campaign extends Element
         return self::STATUS_LIVE;
     }
 
-    /**
-     * Fundraiser pages are created disabled when the parent wants to approve them; "approved"
-     * means somebody has enabled it at least once, recorded as the element being enabled.
-     */
     public function getIsApproved(): bool
     {
         return $this->enabled;
     }
 
-    /** Whether the campaign takes gifts right now. */
+    /** Whether the form may take a gift for this campaign right now (and for its parent). */
     public function getIsAcceptingDonations(): bool
     {
-        if (!$this->acceptDonations || $this->getStatus() !== self::STATUS_LIVE) {
+        if (! $this->acceptDonations || $this->getStatus() !== self::STATUS_LIVE) {
             return false;
         }
 
@@ -284,7 +301,6 @@ class Campaign extends Element
         return GoalType::tryFrom($this->goalType) ?? GoalType::None;
     }
 
-    /** The goal in whatever unit it counts, or 0 for none. */
     public function getGoal(): int
     {
         return match ($this->getGoalType()) {
@@ -294,18 +310,15 @@ class Campaign extends Element
         };
     }
 
-    /** Progress towards the goal in the goal's own unit. */
     public function getProgressValue(): int
     {
         return match ($this->getGoalType()) {
-            GoalType::Amount => $this->raisedAmount,
+            GoalType::Amount, GoalType::None => $this->raisedAmount,
             GoalType::Donations => $this->donationCount,
             GoalType::Donors => $this->donorCount,
-            GoalType::None => $this->raisedAmount,
         };
     }
 
-    /** Percentage of the goal reached, 0–100 for the bar (the real figure can exceed 100). */
     public function getPercent(bool $capped = true): int
     {
         $goal = $this->getGoal();
@@ -314,23 +327,22 @@ class Campaign extends Element
             return 0;
         }
 
-        $percent = (int)floor($this->getProgressValue() * 100 / $goal);
+        $percent = (int) floor($this->getProgressValue() * 100 / $goal);
 
         return $capped ? max(0, min(100, $percent)) : max(0, $percent);
     }
 
+    /** Goals and totals are kept in the base currency. */
     public function getCurrency(): string
     {
         return Plugin::getInstance()->getSettings()->getBaseCurrency();
     }
 
-    /** The amount raised, formatted. */
     public function getRaised(): string
     {
         return Money::format($this->raisedAmount, $this->getCurrency(), true);
     }
 
-    /** The goal formatted for people: "$10,000", "500 donations", "200 donors". */
     public function getGoalLabel(): string
     {
         return match ($this->getGoalType()) {
@@ -341,25 +353,26 @@ class Campaign extends Element
         };
     }
 
-    /** The goal amount as a decimal string, for the editor. */
+    /** The goal as a decimal string for the editor. Money never passes through a float. */
     public function getGoalAmountDecimal(): string
     {
         return $this->goalAmount > 0 ? Money::toDecimal($this->goalAmount, $this->getCurrency()) : '';
     }
 
-    /** The editor posts the goal as a decimal; store it as minor units. */
     public function setGoalAmountDecimal(mixed $value): void
     {
-        $value = trim((string)$value);
+        $value = trim((string) $value);
 
         try {
             $this->goalAmount = $value === '' ? 0 : max(0, Money::toMinor($value, $this->getCurrency()));
-            $this->_goalAmountInvalid = false;
-        } catch (\InvalidArgumentException) {
-            $this->_goalAmountInvalid = true;
+            $this->goalAmountInvalid = false;
+        } catch (InvalidArgumentException) {
+            $this->goalAmountInvalid = true;
         }
     }
 
+    /** The campaign a fundraiser page belongs to. Not a structure: pages are one level deep. */
+    #[Override]
     public function getParent(): ?self
     {
         if ($this->parentId === null) {
@@ -371,18 +384,15 @@ class Campaign extends Element
 
     public function getOwner(): ?User
     {
-        return $this->ownerId !== null ? Craft::$app->getUsers()->getUserById($this->ownerId) : null;
+        return $this->ownerId !== null ? Users::getUserById($this->ownerId) : null;
     }
 
-    /** Whether this is a supporter's fundraiser page. */
     public function getIsFundraiser(): bool
     {
         return $this->parentId !== null;
     }
 
-    /**
-     * The donation form: the campaign's own, its parent's for a fundraiser page, or the first form.
-     */
+    /** The campaign's form, else its parent's, else the first form. */
     public function getForm(): ?DonationForm
     {
         $forms = Plugin::getInstance()->forms;
@@ -399,7 +409,7 @@ class Campaign extends Element
     }
 
     /**
-     * Live fundraiser pages under this campaign, most raised first.
+     * The fundraiser pages under this campaign, highest raised first.
      *
      * @return self[]
      */
@@ -407,261 +417,117 @@ class Campaign extends Element
     {
         return self::find()
             ->parentId($this->id)
-            ->orderBy(['sparechange_campaigns.raisedAmount' => SORT_DESC])
+            ->orderBy(Tables::CAMPAIGNS.'.raisedAmount', 'desc')
             ->limit($limit)
             ->all();
     }
 
-    /** The story as safe HTML: escaped, paragraphs from blank lines. Never raw. */
-    public function getStoryHtml(): \Twig\Markup
+    /** A fundraiser's story is plain text: paragraphs and line breaks, every character escaped. */
+    public function getStoryHtml(): HtmlString
     {
-        $paragraphs = preg_split('/\R{2,}/', trim((string)$this->story)) ?: [];
+        $paragraphs = preg_split('/\R{2,}/', trim((string) $this->story)) ?: [];
         $html = '';
 
         foreach ($paragraphs as $paragraph) {
             if (trim($paragraph) !== '') {
-                $html .= '<p>' . nl2br(Html::encode(trim($paragraph))) . "</p>\n";
+                $html .= '<p>'.nl2br(e(trim($paragraph)))."</p>\n";
             }
         }
 
-        return new \Twig\Markup($html, 'UTF-8');
+        return new HtmlString($html);
     }
 
+    #[Override]
     public function getUriFormat(): ?string
     {
         $settings = Plugin::getInstance()->getSettings();
-        $format = $this->parentId !== null ? $settings->fundraiserUriFormat : $settings->campaignUriFormat;
-        $format = trim($format, '/');
+        $format = trim($this->parentId !== null ? $settings->fundraiserUriFormat : $settings->campaignUriFormat, '/');
 
         return $format !== '' ? $format : null;
     }
 
+    #[Override]
     public function getFieldLayout(): ?FieldLayout
     {
-        return Craft::$app->getFields()->getLayoutByType(self::class);
+        return Fields::getLayoutByType(self::class);
     }
 
+    #[Override]
     public function getPostEditUrl(): ?string
     {
-        return UrlHelper::cpUrl('spare-change/campaigns');
+        return cp_url('spare-change/campaigns');
     }
 
-    // Authorization
-    // -------------------------------------------------------------------------
-
+    #[Override]
     public function canView(User $user): bool
     {
         return parent::canView($user) || $user->can(Plugin::PERMISSION_MANAGE_CAMPAIGNS) || $user->can(Plugin::PERMISSION_VIEW_DONATIONS);
     }
 
+    #[Override]
     public function canSave(User $user): bool
     {
         return parent::canSave($user) || $user->can(Plugin::PERMISSION_MANAGE_CAMPAIGNS);
     }
 
+    #[Override]
     public function canDuplicate(User $user): bool
     {
         return $this->canSave($user);
     }
 
+    #[Override]
     public function canDelete(User $user): bool
     {
         return parent::canDelete($user) || $user->can(Plugin::PERMISSION_DELETE_CAMPAIGNS);
     }
 
+    #[Override]
     public function canCreateDrafts(User $user): bool
     {
         return $this->canSave($user);
     }
 
-    // Editing
-    // -------------------------------------------------------------------------
-
-    public function setAttributes($values, $safeOnly = true): void
+    /**
+     * The core editor passes every posted attribute through here, so a crafted post could set
+     * the totals, the parent or the owner. Only {@see self::EDITABLE} gets through.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    #[Override]
+    public function setAttributesFromRequest(array $values): void
     {
-        if (is_array($values)) {
-            foreach (['goalCount'] as $int) {
-                if (array_key_exists($int, $values)) {
-                    $values[$int] = is_numeric($values[$int]) ? (int)$values[$int] : 0;
-                }
-            }
+        $values = array_intersect_key($values, array_flip(self::EDITABLE));
 
-            foreach (['acceptDonations', 'allowFundraisers', 'approveFundraisers'] as $bool) {
-                if (array_key_exists($bool, $values)) {
-                    $values[$bool] = (bool)$values[$bool];
-                }
-            }
-
-            foreach (['startDate', 'endDate'] as $date) {
-                if (array_key_exists($date, $values) && !$values[$date] instanceof DateTime) {
-                    $values[$date] = \craft\helpers\DateTimeHelper::toDateTime($values[$date]) ?: null;
-                }
-            }
-
-            if (array_key_exists('formUid', $values) && $values['formUid'] === '') {
-                $values['formUid'] = null;
+        foreach (['startDate', 'endDate'] as $date) {
+            if (array_key_exists($date, $values) && ! $values[$date] instanceof DateTime) {
+                $values[$date] = DateTimeHelper::toDateTime($values[$date]) ?: null;
             }
         }
 
-        parent::setAttributes($values, $safeOnly);
-    }
-
-    protected function defineRules(): array
-    {
-        $rules = parent::defineRules();
-        $rules[] = [['goalType', 'goalCount', 'startDate', 'endDate', 'acceptDonations', 'allowFundraisers', 'approveFundraisers', 'formUid', 'story', 'goalAmountDecimal'], 'safe'];
-        $rules[] = [['goalType'], 'in', 'range' => array_map(static fn(GoalType $t) => $t->value, GoalType::cases())];
-        $rules[] = [['goalCount'], 'integer', 'min' => 0];
-        $rules[] = [['story'], 'string', 'max' => 20000];
-        $rules[] = [['formUid'], function(string $attribute) {
-            if ($this->formUid !== null && Plugin::getInstance()->forms->getFormByUid($this->formUid) === null) {
-                $this->addError($attribute, t('Choose a donation form that exists.', category: 'spare-change'));
-            }
-        }];
-        $rules[] = [['goalAmount'], function(string $attribute) {
-            if ($this->_goalAmountInvalid) {
-                $this->addError($attribute, t('Enter the goal as an amount, like 5000 or 5000.00.', category: 'spare-change'));
-            }
-        }, 'skipOnEmpty' => false];
-        $rules[] = [['endDate'], function(string $attribute) {
-            if ($this->startDate !== null && $this->endDate !== null && $this->endDate <= $this->startDate) {
-                $this->addError($attribute, t('The campaign must end after it starts.', category: 'spare-change'));
-            }
-        }];
-
-        return $rules;
-    }
-
-    protected function metaFieldsHtml(bool $static): string
-    {
-        $forms = [['label' => t('Default form', category: 'spare-change'), 'value' => '']];
-
-        foreach (Plugin::getInstance()->forms->getAllForms() as $form) {
-            $forms[] = ['label' => $form->name, 'value' => $form->uid];
+        if (array_key_exists('formUid', $values) && ($values['formUid'] === '' || $values['formUid'] === null)) {
+            $values['formUid'] = null;
         }
 
-        $fields = [
-            $this->slugFieldHtml($static),
-            Cp::selectFieldHtml([
-                'label' => t('Donation form', category: 'spare-change'),
-                'id' => 'formUid',
-                'name' => 'formUid',
-                'value' => $this->formUid ?? '',
-                'options' => $forms,
-                'disabled' => $static,
-            ]),
-            Cp::selectFieldHtml([
-                'label' => t('Goal', category: 'spare-change'),
-                'id' => 'goalType',
-                'name' => 'goalType',
-                'value' => $this->goalType,
-                'options' => GoalType::options(),
-                'disabled' => $static,
-            ]),
-            Cp::textFieldHtml([
-                'label' => t('Goal amount ({currency})', ['currency' => $this->getCurrency()], category: 'spare-change'),
-                'id' => 'goalAmountDecimal',
-                'name' => 'goalAmountDecimal',
-                'value' => $this->getGoalAmountDecimal(),
-                'inputmode' => 'decimal',
-                'errors' => $this->getErrors('goalAmount'),
-                'disabled' => $static,
-            ]),
-            Cp::textFieldHtml([
-                'label' => t('Goal count', category: 'spare-change'),
-                'instructions' => t('For donation- and donor-count goals.', category: 'spare-change'),
-                'id' => 'goalCount',
-                'name' => 'goalCount',
-                'type' => 'number',
-                'min' => 0,
-                'value' => $this->goalCount ?: '',
-                'disabled' => $static,
-            ]),
-            Cp::dateTimeFieldHtml([
-                'label' => t('Start date', category: 'spare-change'),
-                'id' => 'startDate',
-                'name' => 'startDate',
-                'value' => $this->startDate,
-                'disabled' => $static,
-            ]),
-            Cp::dateTimeFieldHtml([
-                'label' => t('End date', category: 'spare-change'),
-                'id' => 'endDate',
-                'name' => 'endDate',
-                'value' => $this->endDate,
-                'errors' => $this->getErrors('endDate'),
-                'disabled' => $static,
-            ]),
-            Cp::lightswitchFieldHtml([
-                'label' => t('Accepting donations', category: 'spare-change'),
-                'id' => 'acceptDonations',
-                'name' => 'acceptDonations',
-                'on' => $this->acceptDonations,
-                'disabled' => $static,
-            ]),
-        ];
-
-        if (Plugin::getInstance()->isPro() && $this->parentId === null) {
-            $fields[] = Cp::lightswitchFieldHtml([
-                'label' => t('Supporters can start fundraiser pages', category: 'spare-change'),
-                'id' => 'allowFundraisers',
-                'name' => 'allowFundraisers',
-                'on' => $this->allowFundraisers,
-                'disabled' => $static,
-            ]);
-            $fields[] = Cp::lightswitchFieldHtml([
-                'label' => t('Approve fundraiser pages before they go live', category: 'spare-change'),
-                'id' => 'approveFundraisers',
-                'name' => 'approveFundraisers',
-                'on' => $this->approveFundraisers,
-                'disabled' => $static,
-            ]);
+        if (array_key_exists('goalCount', $values)) {
+            $values['goalCount'] = is_numeric($values['goalCount']) ? (int) $values['goalCount'] : 0;
         }
 
+        // A fundraiser page's own story is its story; the fundraising switches are the campaign's.
         if ($this->parentId !== null) {
-            $fields[] = Cp::textareaFieldHtml([
-                'label' => t('Fundraiser story', category: 'spare-change'),
-                'id' => 'story',
-                'name' => 'story',
-                'value' => $this->story,
-                'rows' => 6,
-                'disabled' => $static,
-            ]);
+            unset($values['allowFundraisers'], $values['approveFundraisers']);
+        } else {
+            unset($values['story']);
         }
 
-        return implode("\n", $fields) . parent::metaFieldsHtml($static);
+        parent::setAttributesFromRequest($values);
     }
 
-    protected function metadata(): array
-    {
-        $metadata = [
-            t('Raised', category: 'spare-change') => $this->getRaised(),
-            t('Donations', category: 'spare-change') => (string)$this->donationCount,
-            t('Donors', category: 'spare-change') => (string)$this->donorCount,
-        ];
-
-        if ($this->getGoal() > 0) {
-            $metadata[t('Goal', category: 'spare-change')] = $this->getGoalLabel() . ' (' . $this->getPercent(false) . '%)';
-        }
-
-        if (($parent = $this->getParent()) !== null) {
-            $metadata[t('Parent campaign', category: 'spare-change')] = Html::a(Html::encode((string)$parent->title), $parent->getCpEditUrl());
-        }
-
-        if (($owner = $this->getOwner()) !== null) {
-            $metadata[t('Fundraiser', category: 'spare-change')] = Html::encode((string)$owner->getName());
-        }
-
-        return $metadata;
-    }
-
-    // Events
-    // -------------------------------------------------------------------------
-
+    #[Override]
     public function afterSave(bool $isNew): void
     {
-        if (!$this->propagating) {
-            $now = Db::prepareDateForDb(new DateTime());
+        if (! $this->propagating) {
+            $now = Query::prepareDateForDb(new DateTime);
             $columns = [
                 'parentId' => $this->parentId,
                 'ownerId' => $this->ownerId,
@@ -669,8 +535,8 @@ class Campaign extends Element
                 'goalType' => $this->goalType,
                 'goalAmount' => $this->goalAmount,
                 'goalCount' => $this->goalCount,
-                'startDate' => Db::prepareDateForDb($this->startDate),
-                'endDate' => Db::prepareDateForDb($this->endDate),
+                'startDate' => Query::prepareDateForDb($this->startDate),
+                'endDate' => Query::prepareDateForDb($this->endDate),
                 'acceptDonations' => $this->acceptDonations,
                 'allowFundraisers' => $this->allowFundraisers,
                 'approveFundraisers' => $this->approveFundraisers,
@@ -678,46 +544,125 @@ class Campaign extends Element
                 'dateUpdated' => $now,
             ];
 
-            $exists = (new \craft\db\Query())->from(Table::CAMPAIGNS)->where(['id' => $this->id])->exists();
-
-            if ($exists) {
-                Db::update(Table::CAMPAIGNS, $columns, ['id' => $this->id]);
+            if (DB::table(Tables::CAMPAIGNS)->where('id', $this->id)->exists()) {
+                DB::table(Tables::CAMPAIGNS)->where('id', $this->id)->update($columns);
             } else {
-                Db::insert(Table::CAMPAIGNS, $columns + ['id' => $this->id, 'dateCreated' => $now]);
+                DB::table(Tables::CAMPAIGNS)->insert($columns + ['id' => $this->id, 'dateCreated' => $now]);
             }
         }
 
         parent::afterSave($isNew);
     }
 
-    // Protected Methods
-    // =========================================================================
-
-    protected function route(): array|string|null
+    /** @return list<Field> */
+    #[Override]
+    protected function metaFieldsNodes(bool $static): array
     {
-        if (!$this->previewing && !in_array($this->getStatus(), [self::STATUS_LIVE, self::STATUS_UPCOMING, self::STATUS_ENDED], true)) {
+        $mode = $static ? ControlMode::Disabled : ControlMode::Editable;
+        $forms = [['label' => t('Default form', category: 'spare-change'), 'value' => '']];
+
+        foreach (Plugin::getInstance()->forms->getAllForms() as $form) {
+            $forms[] = ['label' => $form->name, 'value' => (string) $form->uid];
+        }
+
+        $slug = Slug::make('slug')
+            ->value(! ElementHelper::isTempSlug($this->slug) ? $this->slug : null)
+            ->mode($mode);
+
+        if (! $static) {
+            $slug->source('title')->autoGenerate($this->slug === null || ElementHelper::isTempSlug($this->slug));
+        }
+
+        $fields = [
+            Field::make(t('Slug'))->control($slug),
+            Field::make(t('Donation form', category: 'spare-change'))
+                ->control(Choice::make('formUid')->options($forms)->value($this->formUid ?? '')->mode($mode)),
+            Field::make(t('Goal', category: 'spare-change'))
+                ->control(Choice::make('goalType')->options(GoalType::options())->value($this->goalType)->mode($mode)),
+            Field::make(t('Goal amount ({currency})', ['currency' => $this->getCurrency()], category: 'spare-change'))
+                ->control(Text::make('goalAmountDecimal')->inputMode('decimal')->value($this->getGoalAmountDecimal())->mode($mode)),
+            Field::make(t('Goal count', category: 'spare-change'))
+                ->instructions(t('For donation- and donor-count goals.', category: 'spare-change'))
+                ->control(Number::make('goalCount')->min(0)->value($this->goalCount ?: null)->mode($mode)),
+            Field::make(t('Start date', category: 'spare-change'))
+                ->control(DateTimeControl::make('startDate')->value($this->startDate)->mode($mode)),
+            Field::make(t('End date', category: 'spare-change'))
+                ->control(DateTimeControl::make('endDate')->value($this->endDate)->mode($mode)),
+            Field::make(t('Accepting donations', category: 'spare-change'))
+                ->control(Lightswitch::make('acceptDonations')->value($this->acceptDonations)->mode($mode)),
+        ];
+
+        if (Plugin::getInstance()->isPro() && $this->parentId === null) {
+            $fields[] = Field::make(t('Supporters can start fundraiser pages', category: 'spare-change'))
+                ->control(Lightswitch::make('allowFundraisers')->value($this->allowFundraisers)->mode($mode));
+            $fields[] = Field::make(t('Approve fundraiser pages before they go live', category: 'spare-change'))
+                ->control(Lightswitch::make('approveFundraisers')->value($this->approveFundraisers)->mode($mode));
+        }
+
+        if ($this->parentId !== null) {
+            $fields[] = Field::make(t('Fundraiser story', category: 'spare-change'))
+                ->control(Textarea::make('story')->rows(6)->value($this->story)->mode($mode));
+        }
+
+        return $fields;
+    }
+
+    /** @return array<string, string|HtmlString> */
+    #[Override]
+    protected function metadata(): array
+    {
+        $metadata = [
+            t('Raised', category: 'spare-change') => $this->getRaised(),
+            t('Donations', category: 'spare-change') => (string) $this->donationCount,
+            t('Donors', category: 'spare-change') => (string) $this->donorCount,
+        ];
+
+        if ($this->getGoal() > 0) {
+            $metadata[t('Goal', category: 'spare-change')] = $this->getGoalLabel().' ('.$this->getPercent(false).'%)';
+        }
+
+        if (($parent = $this->getParent()) !== null) {
+            $metadata[t('Parent campaign', category: 'spare-change')] = new HtmlString(sprintf('<a href="%s">%s</a>', e((string) $parent->getCpEditUrl()), e((string) $parent->title)));
+        }
+
+        if (($owner = $this->getOwner()) !== null) {
+            $metadata[t('Fundraiser', category: 'spare-change')] = (string) $owner->getName();
+        }
+
+        return $metadata;
+    }
+
+    /** Campaign and fundraiser pages render through Spare Change's front controller. */
+    #[Override]
+    protected function route(): ControllerRoute|null
+    {
+        if (! $this->previewing && ! in_array($this->getStatus(), [self::STATUS_LIVE, self::STATUS_UPCOMING, self::STATUS_ENDED], true)) {
             return null;
         }
 
-        return ['spare-change/front/campaign', ['campaignId' => $this->id]];
+        return new ControllerRoute([FrontController::class, 'campaign']);
     }
 
+    #[Override]
     protected function cpEditUrl(): ?string
     {
-        return UrlHelper::cpUrl('spare-change/campaigns/' . $this->getCanonicalId());
+        return cp_url('spare-change/campaigns/'.$this->getCanonicalId());
     }
 
-    protected function attributeHtml(string $attribute): string
+    #[Override]
+    protected function attributeHtml(string $attribute): string|Stringable
     {
         return match ($attribute) {
-            'raised' => Html::encode($this->getRaised()),
+            'raised' => e($this->getRaised()),
             'progress' => $this->getGoal() > 0
-                ? Html::tag('span', $this->getPercent(false) . '%', ['title' => $this->getGoalLabel()])
+                ? new HtmlString(sprintf('<span title="%s">%d%%</span>', e($this->getGoalLabel()), $this->getPercent(false)))
                 : '',
-            'donationCount' => (string)$this->donationCount,
-            'donorCount' => (string)$this->donorCount,
-            'parent' => ($p = $this->getParent()) !== null ? Html::a(Html::encode((string)$p->title), $p->getCpEditUrl()) : '',
-            'owner' => Html::encode((string)$this->getOwner()?->getName()),
+            'donationCount' => (string) $this->donationCount,
+            'donorCount' => (string) $this->donorCount,
+            'parent' => ($p = $this->getParent()) !== null
+                ? new HtmlString(sprintf('<a href="%s">%s</a>', e((string) $p->getCpEditUrl()), e((string) $p->title)))
+                : '',
+            'owner' => e((string) $this->getOwner()?->getName()),
             default => parent::attributeHtml($attribute),
         };
     }

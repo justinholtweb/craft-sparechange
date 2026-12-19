@@ -32,13 +32,13 @@ enum GoalType: string
         };
     }
 
-    /** @return array<string,string> */
+    /** @return list<array{label: string, value: string}> */
     public static function options(): array
     {
         $options = [];
 
         foreach (self::cases() as $case) {
-            $options[$case->value] = $case->label();
+            $options[] = ['label' => $case->label(), 'value' => $case->value];
         }
 
         return $options;

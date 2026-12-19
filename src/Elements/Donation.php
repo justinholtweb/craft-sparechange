@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Elements;
 
-use craft\base\Element;
-use craft\elements\User;
-use craft\helpers\Cp;
-use craft\helpers\Db;
-use craft\helpers\Html;
-use craft\helpers\Json;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Cp\Html\StatusHtml;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\User\Elements\User;
+use CraftCms\RulesetValidation\Attributes\Ruleset;
 use DateTime;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Queries\DonationQuery;
+use JustinHoltWeb\SpareChange\Elements\Validation\DonationRules;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Enums\Frequency;
 use JustinHoltWeb\SpareChange\Enums\TributeType;
@@ -20,8 +22,10 @@ use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 use JustinHoltWeb\SpareChange\Models\Fund;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use Override;
+use Stringable;
 
+use function CraftCms\Cms\cp_url;
 use function CraftCms\Cms\t;
 
 /**
@@ -33,111 +37,154 @@ use function CraftCms\Cms\t;
  * wrote them would race the webhook: a CP request that loaded the donation while it was pending
  * could put it back to pending after Stripe had marked it paid.
  *
- * The status column is `paymentStatus`, not `status` — `Element::getStatus()` and the element
- * query's `status` param already own that name.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * The status column is `paymentStatus`, not `status`: the element's own status and the query's
+ * `status` param already own that name.
  */
+#[Ruleset(DonationRules::class)]
 class Donation extends Element
 {
-    // Constants
-    // =========================================================================
-
     /** Columns the element save may write on an existing row. Everything else is the ledger's. */
     public const PROFILE_COLUMNS = ['firstName', 'lastName', 'email', 'phone', 'address', 'isAnonymous', 'comment', 'needsReview', 'reviewNote'];
 
-    // Properties
-    // =========================================================================
-
     public ?string $reference = null;
+
     public string $paymentStatus = 'pending';
+
     public string $gateway = '';
+
     public bool $testMode = false;
+
     public ?int $donorId = null;
+
     /** The Craft user signed in when the gift was made, if any. */
     public ?int $userId = null;
+
     public ?int $campaignId = null;
+
     public ?int $subscriptionId = null;
+
     public ?string $formUid = null;
+
     public ?string $fundUid = null;
+
     public string $frequency = 'once';
+
     public bool $isRenewal = false;
+
     public string $currency = 'USD';
+
     public int $amount = 0;
+
     public int $feeAmount = 0;
+
     public int $totalAmount = 0;
+
     public int $refundedAmount = 0;
+
     public string $baseCurrency = 'USD';
+
     public int $baseAmount = 0;
+
     public string $exchangeRate = '1';
+
     public ?string $paymentRef = null;
+
     public ?string $transactionRef = null;
+
     public ?string $receiptNumber = null;
+
     public ?DateTime $receiptIssuedAt = null;
+
     public ?DateTime $paidAt = null;
+
     public ?DateTime $refundedAt = null;
+
     public ?string $firstName = null;
+
     public ?string $lastName = null;
+
     public ?string $email = null;
+
     public ?string $phone = null;
+
     public bool $isAnonymous = false;
+
     public ?string $comment = null;
+
     public ?string $tributeType = null;
+
     public ?string $tributeName = null;
+
     public ?string $tributeRecipientName = null;
+
     public ?string $tributeRecipientEmail = null;
+
     public ?string $tributeMessage = null;
+
     public ?DateTime $tributeSentAt = null;
+
     public bool $giftAid = false;
+
+    /** From 5.x's Commerce mode. */
     public ?int $commerceOrderId = null;
+
     public ?int $commerceLineItemId = null;
+
     public ?string $ipHash = null;
+
     public bool $needsReview = false;
+
     public ?string $reviewNote = null;
+
     public ?DateTime $anonymizedAt = null;
 
     /** @var array<string,string> */
-    private array $_address = [];
+    private array $address = [];
 
-    // Static Methods
-    // =========================================================================
-
+    #[Override]
     public static function displayName(): string
     {
         return t('Donation', category: 'spare-change');
     }
 
+    #[Override]
     public static function lowerDisplayName(): string
     {
         return t('donation', category: 'spare-change');
     }
 
+    #[Override]
     public static function pluralDisplayName(): string
     {
         return t('Donations', category: 'spare-change');
     }
 
+    #[Override]
     public static function pluralLowerDisplayName(): string
     {
         return t('donations', category: 'spare-change');
     }
 
+    #[Override]
     public static function refHandle(): ?string
     {
         return 'donation';
     }
 
+    #[Override]
     public static function hasStatuses(): bool
     {
         return true;
     }
 
+    #[Override]
     public static function isLocalized(): bool
     {
         return false;
     }
 
+    /** @return array<string, array{label: string, color: string}> */
+    #[Override]
     public static function statuses(): array
     {
         $statuses = [];
@@ -149,14 +196,14 @@ class Donation extends Element
         return $statuses;
     }
 
-    /**
-     * @return DonationQuery
-     */
+    #[Override]
     public static function find(): DonationQuery
     {
-        return new DonationQuery(static::class);
+        return new DonationQuery;
     }
 
+    /** @return array<int, mixed> */
+    #[Override]
     protected static function defineSources(string $context): array
     {
         $sources = [
@@ -167,7 +214,7 @@ class Donation extends Element
             ['key' => 'refunded', 'label' => t('Refunded', category: 'spare-change'), 'criteria' => ['testMode' => false, 'paymentStatus' => ['refunded', 'partiallyRefunded']]],
         ];
 
-        if (Plugin::getInstance()?->isPro()) {
+        if (Plugin::getInstance()->isPro()) {
             $sources[] = ['key' => 'recurring', 'label' => t('Recurring', category: 'spare-change'), 'criteria' => ['testMode' => false, 'recurring' => true]];
         }
 
@@ -176,6 +223,8 @@ class Donation extends Element
         return $sources;
     }
 
+    /** @return array<string, array{label: string}> */
+    #[Override]
     protected static function defineTableAttributes(): array
     {
         return [
@@ -192,29 +241,40 @@ class Donation extends Element
         ];
     }
 
+    /** @return string[] */
+    #[Override]
     protected static function defineDefaultTableAttributes(string $source): array
     {
         return ['amount', 'donor', 'campaign', 'gateway', 'receiptNumber', 'dateCreated'];
     }
 
+    /** @return array<int|string, mixed> */
+    #[Override]
     protected static function defineSortOptions(): array
     {
         return [
-            ['label' => t('Amount', category: 'spare-change'), 'orderBy' => 'sparechange_donations.baseAmount', 'attribute' => 'amount'],
-            ['label' => t('Paid', category: 'spare-change'), 'orderBy' => 'sparechange_donations.paidAt', 'attribute' => 'paidAt'],
-            ['label' => t('Receipt', category: 'spare-change'), 'orderBy' => 'sparechange_donations.receiptNumber', 'attribute' => 'receiptNumber'],
+            ['label' => t('Amount', category: 'spare-change'), 'orderBy' => Tables::DONATIONS.'.baseAmount', 'attribute' => 'amount', 'defaultDir' => 'desc'],
+            ['label' => t('Paid', category: 'spare-change'), 'orderBy' => Tables::DONATIONS.'.paidAt', 'attribute' => 'paidAt', 'defaultDir' => 'desc'],
+            ['label' => t('Receipt', category: 'spare-change'), 'orderBy' => Tables::DONATIONS.'.receiptNumber', 'attribute' => 'receiptNumber'],
             'dateCreated' => t('Date Created'),
         ];
     }
 
+    /** @return string[] */
+    #[Override]
     protected static function defineSearchableAttributes(): array
     {
         return ['reference', 'email', 'firstName', 'lastName', 'receiptNumber', 'transactionRef', 'paymentRef'];
     }
 
-    // Public Methods
-    // =========================================================================
+    /** No bulk actions: payment state changes only through the ledger. */
+    #[Override]
+    protected static function defineActions(string $source): array
+    {
+        return [];
+    }
 
+    #[Override]
     public function getStatus(): ?string
     {
         return $this->paymentStatus;
@@ -284,9 +344,9 @@ class Donation extends Element
             return t('Anonymized donor', category: 'spare-change');
         }
 
-        $name = trim(($this->firstName ?? '') . ' ' . ($this->lastName ?? ''));
+        $name = trim(($this->firstName ?? '').' '.($this->lastName ?? ''));
 
-        return $name !== '' ? $name : (string)$this->email;
+        return $name !== '' ? $name : (string) $this->email;
     }
 
     /** The name a public donor wall may show. */
@@ -296,19 +356,25 @@ class Donation extends Element
             return t('Anonymous', category: 'spare-change');
         }
 
-        return trim(($this->firstName ?? '') . ' ' . mb_substr((string)$this->lastName, 0, 1) . ((string)$this->lastName !== '' ? '.' : ''));
+        $last = (string) $this->lastName;
+
+        return trim(($this->firstName ?? '').' '.mb_substr($last, 0, 1).($last !== '' ? '.' : ''));
     }
 
     /** @return array<string,string> */
     public function getAddress(): array
     {
-        return $this->_address;
+        return $this->address;
     }
 
     public function setAddress(mixed $value): void
     {
-        $value = is_string($value) ? Json::decodeIfJson($value) : $value;
-        $this->_address = is_array($value) ? array_map('strval', array_filter($value, 'is_scalar')) : [];
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : [];
+        }
+
+        $this->address = is_array($value) ? array_map('strval', array_filter($value, 'is_scalar')) : [];
     }
 
     public function getDonor(): ?Donor
@@ -344,7 +410,7 @@ class Donation extends Element
     {
         $type = $this->tributeType !== null ? TributeType::tryFrom($this->tributeType) : null;
 
-        return $type !== null && $this->tributeName ? $type->label() . ' ' . $this->tributeName : '';
+        return $type !== null && $this->tributeName ? $type->label().' '.$this->tributeName : '';
     }
 
     public function getGatewayName(): string
@@ -365,53 +431,57 @@ class Donation extends Element
         return Plugin::getInstance()->receipts->receiptUrl($this);
     }
 
+    #[Override]
     public function getPostEditUrl(): ?string
     {
-        return UrlHelper::cpUrl('spare-change/donations');
+        return cp_url('spare-change/donations');
     }
 
-    // Authorization
-    // -------------------------------------------------------------------------
-
+    #[Override]
     public function canView(User $user): bool
     {
         return $user->can(Plugin::PERMISSION_VIEW_DONATIONS);
     }
 
+    #[Override]
     public function canSave(User $user): bool
     {
         return $user->can(Plugin::PERMISSION_MANAGE_DONATIONS);
     }
 
+    /**
+     * A ledger row is never deleted from the CP: a paid one is a financial record, and an unpaid
+     * one is closed by the ledger. Test donations are the exception.
+     */
+    #[Override]
     public function canDelete(User $user): bool
     {
-        // A ledger row is never deleted from the CP: a paid one is a financial record, and an
-        // unpaid one is closed by the ledger. Test donations are the exception.
         return $this->testMode && $user->can(Plugin::PERMISSION_MANAGE_DONATIONS);
     }
 
+    #[Override]
     public function canDuplicate(User $user): bool
     {
         return false;
     }
 
-    // Events
-    // -------------------------------------------------------------------------
-
+    #[Override]
     public function afterSave(bool $isNew): void
     {
-        if (!$this->propagating) {
-            $now = Db::prepareDateForDb(new DateTime());
-            $exists = (new \craft\db\Query())->from(Table::DONATIONS)->where(['id' => $this->id])->exists();
+        if (! $this->propagating) {
+            $now = Query::prepareDateForDb(new DateTime);
+            $exists = DB::table(Tables::DONATIONS)->where('id', $this->id)->exists();
 
-            if (!$exists) {
-                Db::insert(Table::DONATIONS, $this->ledgerColumns() + $this->profileColumns() + [
+            if (! $exists) {
+                DB::table(Tables::DONATIONS)->insert($this->ledgerColumns() + $this->profileColumns() + [
                     'id' => $this->id,
                     'dateCreated' => $now,
                     'dateUpdated' => $now,
                 ]);
             } else {
-                Db::update(Table::DONATIONS, $this->profileColumns() + ['dateUpdated' => $now], ['id' => $this->id]);
+                DB::table(Tables::DONATIONS)
+                    ->where('id', $this->id)
+                    ->update($this->profileColumns() + ['dateUpdated' => $now]);
             }
         }
 
@@ -426,7 +496,7 @@ class Donation extends Element
             'lastName' => $this->lastName,
             'email' => $this->email,
             'phone' => $this->phone,
-            'address' => $this->_address !== [] ? Json::encode($this->_address) : null,
+            'address' => $this->address !== [] ? json_encode($this->address, JSON_THROW_ON_ERROR) : null,
             'isAnonymous' => $this->isAnonymous,
             'comment' => $this->comment,
             'needsReview' => $this->needsReview,
@@ -465,8 +535,8 @@ class Donation extends Element
             'paymentRef' => $this->paymentRef,
             'transactionRef' => $this->transactionRef,
             'receiptNumber' => $this->receiptNumber,
-            'receiptIssuedAt' => Db::prepareDateForDb($this->receiptIssuedAt),
-            'paidAt' => Db::prepareDateForDb($this->paidAt),
+            'receiptIssuedAt' => Query::prepareDateForDb($this->receiptIssuedAt),
+            'paidAt' => Query::prepareDateForDb($this->paidAt),
             'tributeType' => $this->tributeType,
             'tributeName' => $this->tributeName,
             'tributeRecipientName' => $this->tributeRecipientName,
@@ -479,50 +549,40 @@ class Donation extends Element
         ];
     }
 
-    // Protected Methods
-    // =========================================================================
-
-    protected function defineRules(): array
-    {
-        $rules = parent::defineRules();
-        $rules[] = [['reference', 'gateway', 'currency'], 'required'];
-        $rules[] = [['currency', 'baseCurrency'], 'match', 'pattern' => '/^[A-Z]{3}$/'];
-        $rules[] = [['amount', 'feeAmount', 'totalAmount', 'refundedAmount', 'baseAmount'], 'integer', 'min' => 0];
-        $rules[] = [['paymentStatus'], 'in', 'range' => array_map(static fn(DonationStatus $s) => $s->value, DonationStatus::cases())];
-        $rules[] = [['email', 'tributeRecipientEmail'], 'email', 'skipOnEmpty' => true];
-        $rules[] = [['firstName', 'lastName', 'email', 'tributeName', 'tributeRecipientName'], 'string', 'max' => 255];
-        $rules[] = [['comment', 'tributeMessage'], 'string', 'max' => 2000];
-
-        return $rules;
-    }
-
+    #[Override]
     protected function uiLabel(): ?string
     {
-        return $this->getTotalFormatted() . ' · ' . $this->getDonorName();
+        return $this->getTotalFormatted().' · '.$this->getDonorName();
     }
 
+    #[Override]
     protected function cpEditUrl(): ?string
     {
-        return UrlHelper::cpUrl('spare-change/donations/' . $this->id);
+        return cp_url('spare-change/donations/'.$this->id);
     }
 
-    protected function attributeHtml(string $attribute): string
+    #[Override]
+    protected function attributeHtml(string $attribute): string|Stringable
     {
         return match ($attribute) {
-            'reference' => Html::tag('code', Html::encode((string)$this->reference)),
-            'amount' => Html::encode($this->getTotalFormatted()) . ($this->testMode ? ' ' . Html::tag('span', t('Test', category: 'spare-change'), ['class' => 'sc-test-badge']) : ''),
-            'donor' => Html::encode($this->getDonorName()),
-            'campaign' => ($c = $this->getCampaign()) !== null ? Html::encode((string)$c->title) : '',
-            'fund' => Html::encode($this->getFundName()),
-            'gateway' => Html::encode($this->getGatewayName()),
-            'frequency' => Html::encode($this->getFrequencyLabel()) . ($this->isRenewal ? ' ' . t('(renewal)', category: 'spare-change') : ''),
-            'receiptNumber' => Html::encode((string)$this->receiptNumber),
+            'reference' => new HtmlString('<code>'.e((string) $this->reference).'</code>'),
+            'amount' => new HtmlString(e($this->getTotalFormatted()).($this->testMode ? ' <span class="sc-test-badge">'.e(t('Test', category: 'spare-change')).'</span>' : '')),
+            'donor' => e($this->getDonorName()),
+            'campaign' => e((string) $this->getCampaign()?->title),
+            'fund' => e($this->getFundName()),
+            'gateway' => e($this->getGatewayName()),
+            'frequency' => e($this->getFrequencyLabel().($this->isRenewal ? ' '.t('(renewal)', category: 'spare-change') : '')),
+            'receiptNumber' => e((string) $this->receiptNumber),
             default => parent::attributeHtml($attribute),
         };
     }
 
-    protected function statusFieldHtml(): string
+    #[Override]
+    protected function statusFieldHtml(): string|Stringable
     {
-        return Cp::statusLabelHtml(['color' => $this->getStatusColor(), 'label' => $this->getStatusLabel()]);
+        return new HtmlString((string) app(StatusHtml::class)->statusLabelHtml([
+            'color' => $this->getStatusColor(),
+            'label' => $this->getStatusLabel(),
+        ]));
     }
 }
