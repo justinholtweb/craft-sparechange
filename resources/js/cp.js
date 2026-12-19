@@ -15,15 +15,41 @@
     return match ? decodeURIComponent(match[1]) : '';
   }
 
-  function notice(message, isError) {
+  // Two live regions made once, empty, when the page loads: a screen reader announces text put
+  // into a region it already knows about, but often misses a region that arrives already filled.
+  var regions = {};
+  function region(isError) {
+    var key = isError ? 'error' : 'status';
+    if (!regions[key]) {
+      var el = document.createElement('div');
+      el.className = 'sc-notice-region';
+      el.setAttribute('role', isError ? 'alert' : 'status');
+      document.body.appendChild(el);
+      regions[key] = el;
+    }
+    return regions[key];
+  }
+
+  function notice(message, isError, dismissLabel) {
     var el = document.createElement('div');
     el.className = 'sc-notice' + (isError ? ' sc-notice--error' : '');
-    el.setAttribute('role', isError ? 'alert' : 'status');
     el.textContent = message;
-    document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('sc-notice--leaving'); }, 3500);
-    setTimeout(function () { el.remove(); }, 4000);
+    region(isError).appendChild(el);
+    if (isError) {
+      // Errors stay until dismissed, so nobody has to read them against a clock.
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = '×';
+      close.setAttribute('aria-label', dismissLabel || 'Dismiss');
+      close.addEventListener('click', function () { el.remove(); });
+      el.appendChild(close);
+      return;
+    }
+    setTimeout(function () { el.classList.add('sc-notice--leaving'); }, 5000);
+    setTimeout(function () { el.remove(); }, 5500);
   }
+
+  document.addEventListener('DOMContentLoaded', function () { region(false); region(true); });
 
   function handle(button) {
     var confirmText = button.getAttribute('data-sc-confirm');

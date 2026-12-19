@@ -53,7 +53,7 @@
                 {% if instructions %}<div class="sc-notice">{{ instructions|nl2br }}</div>{% endif %}
             {% else %}
                 <h1>{{ 'Thank you!'|t('spare-change') }}</h1>
-                <div data-sc-status="{{ statusUrl }}">
+                <div data-sc-status="{{ statusUrl }}" data-sc-slow="{{ 'This is taking longer than usual. Your receipt will be emailed as soon as the payment is confirmed, so it’s safe to leave this page.'|t('spare-change') }}" role="status">
                     <p>{{ 'We’re confirming your payment with {gateway}. This page will update by itself.'|t('spare-change', { gateway: donation.getGatewayName() }) }}</p>
                 </div>
             {% endif %}

@@ -25,7 +25,7 @@ class DonateController
     use RespondsWithFlash;
 
     /** Fields put back in the form after a failed attempt. */
-    private const REFILL = ['amount', 'customAmount', 'frequency', 'currency', 'gateway', 'firstName', 'lastName', 'email', 'phone', 'comment', 'fund'];
+    private const REFILL = ['amount', 'customAmount', 'frequency', 'currency', 'gateway', 'firstName', 'lastName', 'email', 'phone', 'address', 'comment', 'fund', 'tribute', 'anonymous', 'giftAid', 'coverFees'];
 
     public function start(Request $request): Response
     {

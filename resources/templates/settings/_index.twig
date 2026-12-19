@@ -17,6 +17,7 @@
 
     <section class="sc-card">
         <table class="sc-table">
+            <thead><tr><th scope="col">{{ 'Screen'|t('spare-change') }}</th><th scope="col">{{ 'What it’s for'|t('spare-change') }}</th></tr></thead>
             <tbody>
             {% for link in links %}
                 <tr><td><a href="{{ link.url }}"><strong>{{ link.label }}</strong></a></td><td class="sc-light">{{ link.note }}</td></tr>
@@ -28,9 +29,10 @@
     <section class="sc-card">
         <h2>{{ isPro ? 'Spare Change Pro'|t('spare-change') : 'Spare Change Lite'|t('spare-change') }}</h2>
         <table class="sc-table">
+            <thead><tr><th scope="col">{{ 'Feature'|t('spare-change') }}</th><th scope="col">{{ 'Edition'|t('spare-change') }}</th></tr></thead>
             <tbody>
             {% for feature, on in features %}
-                <tr><td>{{ feature }}</td><td>{{ on ? '✓' : '—' }}</td></tr>
+                <tr><th scope="row">{{ feature }}</th><td>{{ on ? 'Included'|t('spare-change') : 'Pro'|t('spare-change') }}</td></tr>
             {% endfor %}
             </tbody>
         </table>

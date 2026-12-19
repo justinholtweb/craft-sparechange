@@ -14,6 +14,14 @@
 {% set values = session('spareChangeValues') ?? {} %}
 {% set isCommerce = form.paymentMode == 'commerce' %}
 {% set defaultFrequency = values.frequency ?? form.defaultFrequency %}
+{# Ids for labels, hints and errors. The form can appear more than once on a page. #}
+{% set id = 'sc-' ~ form.handle ~ '-' ~ random() %}
+{% macro err(errors, key, id) %}{% if errors[key] ?? false %}<p class="sc-error" id="{{ id }}-{{ key }}-error">{{ errors[key] }}</p>{% endif %}{% endmacro %}
+{% macro a11y(errors, key, id, hint = null) -%}
+    {%- set describedBy = [hint, (errors[key] ?? false) ? id ~ '-' ~ key ~ '-error' : null]|filter -%}
+    {%- if describedBy|length %} aria-describedby="{{ describedBy|join(' ') }}"{% endif %}{% if errors[key] ?? false %} aria-invalid="true"{% endif -%}
+{%- endmacro %}
+{% set required %}<span class="sc-required">({{ 'required'|t('spare-change') }})</span>{% endset %}
 {% set config = {
     exponent: exponent,
     currency: form.currency,
@@ -23,6 +31,12 @@
     frequencyLabels: frequencies|reduce((carry, f) => carry|merge({ (f.value): f.label() }), {}),
     stripe: stripe,
     commerce: isCommerce,
+    messages: {
+        failed: 'Your payment could not be completed.'|t('spare-change'),
+        check: 'Please check your donation.'|t('spare-change'),
+        error: 'Something went wrong. Please try again.'|t('spare-change'),
+        slow: 'This is taking longer than usual. Your receipt will be emailed as soon as the payment is confirmed, so it’s safe to leave this page.'|t('spare-change'),
+    },
 } %}
 
 <div class="sc sc-card sc-form-card">
@@ -49,7 +63,16 @@
                 <label>{{ 'Leave this empty'|t('spare-change') }} <input type="text" name="sc-website" tabindex="-1" autocomplete="off"></label>
             </div>
 
-            {% if errors.form ?? false %}<p class="sc-error" role="alert">{{ errors.form }}</p>{% endif %}
+            {% if errors|length %}
+                <div class="sc-error-summary" role="alert" tabindex="-1" data-sc-error-summary>
+                    <h3>{{ 'Please check your donation'|t('spare-change') }}</h3>
+                    <ul>
+                        {% for key, message in errors %}
+                            <li>{% if key != 'form' %}<a href="#{{ id }}-{{ key }}">{{ message }}</a>{% else %}{{ message }}{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
 
             <div data-sc-step="details">
                 {% if frequencies|length > 1 %}
@@ -69,16 +92,17 @@
                     <fieldset>
                         <label class="sc-field">
                             <span>{{ 'Currency'|t('spare-change') }}</span>
-                            <select name="currency">
+                            <select name="currency" id="{{ id }}-currency"{{ _self.a11y(errors, 'currency', id) }}>
                                 {% for code in currencies %}<option value="{{ code }}" {{ code == (values.currency ?? form.currency) ? 'selected' }}>{{ code }}</option>{% endfor %}
                             </select>
                         </label>
+                        {{ _self.err(errors, 'currency', id) }}
                     </fieldset>
                 {% else %}
                     {{ hiddenInput('currency', currencies|first) }}
                 {% endif %}
 
-                <fieldset>
+                <fieldset id="{{ id }}-amount" tabindex="-1"{{ _self.a11y(errors, 'amount', id) }}>
                     <legend>{{ 'Amount'|t('spare-change') }}</legend>
                     {% if levels|length %}
                         <div class="sc-levels">
@@ -95,38 +119,40 @@
                     {% if form.allowCustomAmount %}
                         <label class="sc-field">
                             <span>{{ levels|length ? 'Or another amount'|t('spare-change') : 'Amount'|t('spare-change') }}</span>
-                            <input class="sc-input" type="text" inputmode="decimal" name="customAmount" value="{{ values.customAmount ?? '' }}" autocomplete="off"
-                                   placeholder="{{ craft.spareChange.money(form.minAmount, form.currency) }}+">
+                            <input class="sc-input" type="text" inputmode="decimal" name="customAmount" value="{{ values.customAmount ?? '' }}" autocomplete="off"{{ _self.a11y(errors, 'amount', id, id ~ '-amount-hint') }}>
                         </label>
+                        <p class="sc-hint" id="{{ id }}-amount-hint">{{ form.maxAmount
+                            ? 'From {min} to {max}.'|t('spare-change', { min: craft.spareChange.money(form.minAmount, form.currency), max: craft.spareChange.money(form.maxAmount, form.currency) })
+                            : 'At least {min}.'|t('spare-change', { min: craft.spareChange.money(form.minAmount, form.currency) }) }}</p>
                     {% endif %}
-                    {% if errors.amount ?? false %}<p class="sc-error">{{ errors.amount }}</p>{% endif %}
+                    {{ _self.err(errors, 'amount', id) }}
                 </fieldset>
 
                 {% if funds|length %}
                     <fieldset>
                         <label class="sc-field">
                             <span>{{ 'Direct my gift to'|t('spare-change') }}</span>
-                            <select name="fund">
+                            <select name="fund" id="{{ id }}-fund"{{ _self.a11y(errors, 'fund', id) }}>
                                 {% for fund in funds %}
                                     <option value="{{ fund.handle }}" {{ (values.fund ?? null) == fund.handle or (values.fund is not defined and fund.uid == form.defaultFund) ? 'selected' }}>{{ fund.name }}</option>
                                 {% endfor %}
                             </select>
                         </label>
-                        {% if errors.fund ?? false %}<p class="sc-error">{{ errors.fund }}</p>{% endif %}
+                        {{ _self.err(errors, 'fund', id) }}
                     </fieldset>
                 {% endif %}
 
                 <fieldset>
                     <legend>{{ 'Your details'|t('spare-change') }}</legend>
                     <div class="sc-row sc-row--2">
-                        <label class="sc-field"><span>{{ 'First name'|t('spare-change') }}</span><input class="sc-input" name="firstName" autocomplete="given-name" required value="{{ values.firstName ?? currentUser.firstName ?? '' }}"></label>
+                        <label class="sc-field"><span>{{ 'First name'|t('spare-change') }} {{ required }}</span><input class="sc-input" id="{{ id }}-firstName" name="firstName" autocomplete="given-name" required{{ _self.a11y(errors, 'firstName', id) }} value="{{ values.firstName ?? currentUser.firstName ?? '' }}"></label>
                         <label class="sc-field"><span>{{ 'Last name'|t('spare-change') }}</span><input class="sc-input" name="lastName" autocomplete="family-name" value="{{ values.lastName ?? currentUser.lastName ?? '' }}"></label>
                     </div>
-                    {% if errors.firstName ?? false %}<p class="sc-error">{{ errors.firstName }}</p>{% endif %}
+                    {{ _self.err(errors, 'firstName', id) }}
                     <div class="sc-row">
-                        <label class="sc-field"><span>{{ 'Email'|t('spare-change') }}</span><input class="sc-input" type="email" name="email" autocomplete="email" required value="{{ values.email ?? currentUser.email ?? '' }}"></label>
+                        <label class="sc-field"><span>{{ 'Email'|t('spare-change') }} {{ required }}</span><input class="sc-input" id="{{ id }}-email" type="email" name="email" autocomplete="email" required{{ _self.a11y(errors, 'email', id) }} value="{{ values.email ?? currentUser.email ?? '' }}"></label>
                     </div>
-                    {% if errors.email ?? false %}<p class="sc-error">{{ errors.email }}</p>{% endif %}
+                    {{ _self.err(errors, 'email', id) }}
                     {% if form.askPhone %}
                         <div class="sc-row">
                             <label class="sc-field"><span>{{ 'Phone'|t('spare-change') }}</span><input class="sc-input" type="tel" name="phone" autocomplete="tel" value="{{ values.phone ?? '' }}"></label>
@@ -134,38 +160,38 @@
                     {% endif %}
                     {% if form.askAddress or giftAid %}
                         <div {{ not form.askAddress ? 'data-sc-gift-aid' }}>
-                            <div class="sc-row"><label class="sc-field"><span>{{ 'Address'|t('spare-change') }}</span><input class="sc-input" name="address[line1]" autocomplete="address-line1"></label></div>
+                            <div class="sc-row"><label class="sc-field"><span>{{ 'Address'|t('spare-change') }}</span><input class="sc-input" id="{{ id }}-address" name="address[line1]" autocomplete="address-line1" value="{{ values.address.line1 ?? '' }}"{{ _self.a11y(errors, 'address', id) }}></label></div>
                             <div class="sc-row sc-row--2">
-                                <label class="sc-field"><span>{{ 'City'|t('spare-change') }}</span><input class="sc-input" name="address[city]" autocomplete="address-level2"></label>
-                                <label class="sc-field"><span>{{ 'Postal code'|t('spare-change') }}</span><input class="sc-input" name="address[postalCode]" autocomplete="postal-code"></label>
+                                <label class="sc-field"><span>{{ 'City'|t('spare-change') }}</span><input class="sc-input" name="address[city]" autocomplete="address-level2" value="{{ values.address.city ?? '' }}"></label>
+                                <label class="sc-field"><span>{{ 'Postal code'|t('spare-change') }}</span><input class="sc-input" name="address[postalCode]" autocomplete="postal-code" value="{{ values.address.postalCode ?? '' }}"></label>
                             </div>
-                            <div class="sc-row"><label class="sc-field"><span>{{ 'Country'|t('spare-change') }}</span><input class="sc-input" name="address[country]" autocomplete="country"></label></div>
+                            <div class="sc-row"><label class="sc-field"><span>{{ 'Country'|t('spare-change') }}</span><input class="sc-input" name="address[country]" autocomplete="country-name" value="{{ values.address.country ?? '' }}"></label></div>
                         </div>
-                        {% if errors.address ?? false %}<p class="sc-error">{{ errors.address }}</p>{% endif %}
+                        {{ _self.err(errors, 'address', id) }}
                     {% endif %}
                 </fieldset>
 
                 {% if tributes %}
-                    <fieldset>
-                        <label class="sc-check"><input type="checkbox" data-sc-tribute-toggle> {{ 'Dedicate this gift to someone'|t('spare-change') }}</label>
-                        <div data-sc-tribute-fields hidden>
+                    <fieldset id="{{ id }}-tribute" tabindex="-1">
+                        <label class="sc-check"><input type="checkbox" data-sc-tribute-toggle aria-controls="{{ id }}-tribute-fields" aria-expanded="false"{{ (values.tribute.type ?? '') != '' ? ' checked' }}> {{ 'Dedicate this gift to someone'|t('spare-change') }}</label>
+                        <div id="{{ id }}-tribute-fields" data-sc-tribute-fields hidden>
                             <div class="sc-row sc-row--2">
                                 <label class="sc-field"><span>{{ 'Dedication'|t('spare-change') }}</span>
-                                    <select name="tribute[type]">
+                                    <select name="tribute[type]" id="{{ id }}-tribute-type">
                                         <option value="">—</option>
-                                        <option value="honor">{{ 'In honor of'|t('spare-change') }}</option>
-                                        <option value="memory">{{ 'In memory of'|t('spare-change') }}</option>
+                                        <option value="honor" {{ (values.tribute.type ?? '') == 'honor' ? 'selected' }}>{{ 'In honor of'|t('spare-change') }}</option>
+                                        <option value="memory" {{ (values.tribute.type ?? '') == 'memory' ? 'selected' }}>{{ 'In memory of'|t('spare-change') }}</option>
                                     </select>
                                 </label>
-                                <label class="sc-field"><span>{{ 'Their name'|t('spare-change') }}</span><input class="sc-input" name="tribute[name]"></label>
+                                <label class="sc-field"><span>{{ 'Their name'|t('spare-change') }}</span><input class="sc-input" name="tribute[name]" value="{{ values.tribute.name ?? '' }}"></label>
                             </div>
                             <div class="sc-row sc-row--2">
-                                <label class="sc-field"><span>{{ 'Notify (name)'|t('spare-change') }}</span><input class="sc-input" name="tribute[recipientName]"></label>
-                                <label class="sc-field"><span>{{ 'Notify (email)'|t('spare-change') }}</span><input class="sc-input" type="email" name="tribute[recipientEmail]"></label>
+                                <label class="sc-field"><span>{{ 'Notify (name)'|t('spare-change') }}</span><input class="sc-input" name="tribute[recipientName]" value="{{ values.tribute.recipientName ?? '' }}"></label>
+                                <label class="sc-field"><span>{{ 'Notify (email)'|t('spare-change') }}</span><input class="sc-input" type="email" name="tribute[recipientEmail]" autocomplete="off" value="{{ values.tribute.recipientEmail ?? '' }}"{{ _self.a11y(errors, 'tribute', id) }}></label>
                             </div>
-                            <label class="sc-field"><span>{{ 'Message for the card'|t('spare-change') }}</span><textarea name="tribute[message]" maxlength="1000"></textarea></label>
+                            <label class="sc-field"><span>{{ 'Message for the card'|t('spare-change') }}</span><textarea name="tribute[message]" maxlength="1000">{{ values.tribute.message ?? '' }}</textarea></label>
                         </div>
-                        {% if errors.tribute ?? false %}<p class="sc-error">{{ errors.tribute }}</p>{% endif %}
+                        {{ _self.err(errors, 'tribute', id) }}
                     </fieldset>
                 {% endif %}
 
@@ -176,17 +202,17 @@
                 {% endif %}
 
                 {% if form.allowAnonymous %}
-                    <label class="sc-check"><input type="checkbox" name="anonymous" value="1"> {{ 'Don’t show my name publicly'|t('spare-change') }}</label>
+                    <label class="sc-check"><input type="checkbox" name="anonymous" value="1" {{ (values.anonymous ?? false) ? 'checked' }}> {{ 'Don’t show my name publicly'|t('spare-change') }}</label>
                 {% endif %}
 
                 {% if giftAid %}
                     <div data-sc-gift-aid>
-                        <label class="sc-check"><input type="checkbox" name="giftAid" value="1"> <span><strong>{{ 'Add Gift Aid'|t('spare-change') }}</strong> — {{ giftAidDeclaration }}</span></label>
+                        <label class="sc-check"><input type="checkbox" name="giftAid" value="1" {{ (values.giftAid ?? false) ? 'checked' }}> <span><strong>{{ 'Add Gift Aid'|t('spare-change') }}</strong> — {{ giftAidDeclaration }}</span></label>
                     </div>
                 {% endif %}
 
                 {% if gateways|length > 1 %}
-                    <fieldset>
+                    <fieldset id="{{ id }}-gateway" tabindex="-1"{{ _self.a11y(errors, 'gateway', id) }}>
                         <legend>{{ 'Pay with'|t('spare-change') }}</legend>
                         <div class="sc-gateways">
                             {% for gateway in gateways %}
@@ -196,24 +222,24 @@
                                 </label>
                             {% endfor %}
                         </div>
-                        {% if errors.gateway ?? false %}<p class="sc-error">{{ errors.gateway }}</p>{% endif %}
+                        {{ _self.err(errors, 'gateway', id) }}
                     </fieldset>
                 {% else %}
                     {{ hiddenInput('gateway', gateways|first.getHandle()) }}
-                    {% if errors.gateway ?? false %}<p class="sc-error">{{ errors.gateway }}</p>{% endif %}
+                    {% if errors.gateway ?? false %}<p class="sc-error" id="{{ id }}-gateway">{{ errors.gateway }}</p>{% endif %}
                 {% endif %}
 
                 {% if feeRecovery == 'optional' %}
-                    <label class="sc-check"><input type="checkbox" name="coverFees" value="1" {{ form.feeRecoveryDefault ? 'checked' }}>
+                    <label class="sc-check"><input type="checkbox" name="coverFees" value="1" {{ (values.coverFees ?? form.feeRecoveryDefault) ? 'checked' }}>
                         <span>{{ 'Add {fee} to cover the processing fees, so all of my gift goes to the cause'|t('spare-change', { fee: '<span data-sc-fee></span>' })|raw }}</span></label>
                 {% elseif feeRecovery == 'always' %}
                     <p class="sc-muted">{{ 'Processing fees ({fee}) are added to your gift so all of it goes to the cause.'|t('spare-change', { fee: '<span data-sc-fee></span>' })|raw }}</p>
                 {% endif %}
 
-                <div class="sc-total"><span>{{ 'Total'|t('spare-change') }}</span><span data-sc-total aria-live="polite"></span></div>
+                <div class="sc-total"><span>{{ 'Total'|t('spare-change') }}</span><span data-sc-total aria-live="polite" aria-atomic="true"></span></div>
             </div>
 
-            <div class="sc-payment-element" data-sc-payment-element hidden></div>
+            <div class="sc-payment-element" data-sc-payment-element role="group" aria-label="{{ 'Payment details'|t('spare-change') }}" tabindex="-1" hidden></div>
             <p class="sc-error" data-sc-error role="alert" hidden></p>
             <button type="submit" class="sc-button">{{ form.getSubmitLabel() }}</button>
             <button type="button" class="sc-button" data-sc-confirm hidden>{{ 'Confirm donation'|t('spare-change') }}</button>

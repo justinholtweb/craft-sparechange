@@ -8,7 +8,7 @@
     {% if donor.giftAidDeclaredAt %}<div><dt>{{ 'Gift Aid'|t('spare-change') }}</dt><dd>{{ 'Declared {date}'|t('spare-change', { date: donor.giftAidDeclaredAt|date('short') }) }}</dd></div>{% endif %}
     {% if years|length %}
         <div><dt>{{ 'Statements'|t('spare-change') }}</dt><dd>
-            {% for year in years %}<a href="{{ craft.spareChange.statementUrl(donor, year) }}" target="_blank" rel="noopener">{{ year }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            {% for year in years %}<a href="{{ craft.spareChange.statementUrl(donor, year) }}" target="_blank" rel="noopener">{{ year }}<span class="sc-visually-hidden"> ({{ 'opens in a new tab'|t('spare-change') }})</span></a>{% if not loop.last %}, {% endif %}{% endfor %}
         </dd></div>
     {% endif %}
 </dl>

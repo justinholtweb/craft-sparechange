@@ -1,7 +1,7 @@
 {% set donor = donation.getDonor() %}
 <dl class="sc-meta">
     <div><dt>{{ 'Status'|t }}</dt><dd>{% include 'spare-change/_status' with { color: donation.getStatusColor(), label: donation.getStatusLabel() } only %}</dd></div>
-    <div><dt>{{ 'Receipt'|t('spare-change') }}</dt><dd>{% if donation.receiptNumber %}<a href="{{ printUrl }}" target="_blank" rel="noopener">{{ donation.receiptNumber }}</a>{% else %}—{% endif %}</dd></div>
+    <div><dt>{{ 'Receipt'|t('spare-change') }}</dt><dd>{% if donation.receiptNumber %}<a href="{{ printUrl }}" target="_blank" rel="noopener">{{ donation.receiptNumber }}<span class="sc-visually-hidden"> ({{ 'opens in a new tab'|t('spare-change') }})</span></a>{% else %}—{% endif %}</dd></div>
     <div><dt>{{ 'Donor'|t('spare-change') }}</dt><dd>{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}{{ donation.getDonorName() }}{% endif %}</dd></div>
     {% if donation.email %}<div><dt>{{ 'Email'|t }}</dt><dd>{{ donation.email }}</dd></div>{% endif %}
     <div><dt>{{ 'Gateway'|t('spare-change') }}</dt><dd>{{ donation.getGatewayName() }}</dd></div>
@@ -10,5 +10,5 @@
     {% if donation.commerceOrderId %}<div><dt>{{ 'Commerce order'|t('spare-change') }}</dt><dd>#{{ donation.commerceOrderId }}</dd></div>{% endif %}
     <div><dt>{{ 'Created'|t }}</dt><dd>{{ donation.dateCreated|datetime('short') }}</dd></div>
     {% if donation.paidAt %}<div><dt>{{ 'Paid'|t('spare-change') }}</dt><dd>{{ donation.paidAt|datetime('short') }}</dd></div>{% endif %}
-    <div><dt>{{ 'Donor’s page'|t('spare-change') }}</dt><dd><a href="{{ receiptUrl }}" target="_blank" rel="noopener">{{ 'Open'|t('spare-change') }}</a></dd></div>
+    <div><dt>{{ 'Donor’s page'|t('spare-change') }}</dt><dd><a href="{{ receiptUrl }}" target="_blank" rel="noopener">{{ 'Open'|t('spare-change') }}<span class="sc-visually-hidden"> ({{ 'opens in a new tab'|t('spare-change') }})</span></a></dd></div>
 </dl>

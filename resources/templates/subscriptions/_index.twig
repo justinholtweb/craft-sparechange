@@ -5,16 +5,16 @@
     </div>
 
     <nav class="sc-filters" aria-label="{{ 'Filter by status'|t('spare-change') }}">
-        <a class="{{ not status ? 'is-active' }}" href="{{ cpUrl('spare-change/subscriptions') }}">{{ 'All'|t }}</a>
+        <a class="{{ not status ? 'is-active' }}"{% if not status %} aria-current="page"{% endif %} href="{{ cpUrl('spare-change/subscriptions') }}">{{ 'All'|t }}</a>
         {% for value, label in {'active': 'Active'|t('spare-change'), 'pastDue': 'Past due'|t('spare-change'), 'pending': 'Pending'|t('spare-change'), 'cancelled': 'Cancelled'|t('spare-change')} %}
-            <a class="{{ status == value ? 'is-active' }}" href="{{ cpUrl('spare-change/subscriptions', { status: value }) }}">{{ label }}</a>
+            <a class="{{ status == value ? 'is-active' }}"{% if status == value %} aria-current="page"{% endif %} href="{{ cpUrl('spare-change/subscriptions', { status: value }) }}">{{ label }}</a>
         {% endfor %}
     </nav>
 
     <section class="sc-card">
         {% if subscriptions|length %}
             <table class="sc-table">
-                <thead><tr><th>{{ 'Gift'|t('spare-change') }}</th><th>{{ 'Donor'|t('spare-change') }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Payments'|t('spare-change') }}</th><th>{{ 'Next'|t('spare-change') }}</th><th>{{ 'Gateway'|t('spare-change') }}</th></tr></thead>
+                <thead><tr><th scope="col">{{ 'Gift'|t('spare-change') }}</th><th scope="col">{{ 'Donor'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col">{{ 'Payments'|t('spare-change') }}</th><th scope="col">{{ 'Next'|t('spare-change') }}</th><th scope="col">{{ 'Gateway'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for subscription in subscriptions %}
                     {% set donor = subscription.getDonor() %}

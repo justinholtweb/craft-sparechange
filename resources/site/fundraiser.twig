@@ -23,20 +23,18 @@
                         {% for p in pages %}<a href="{{ url(settings.fundraiserStartPath ~ '/' ~ parent.slug, { page: p.id }) }}">{{ p.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
                     </p>
                 {% endif %}
-                <form method="post" class="sc-form">
+                {% if errors|length %}<p class="sc-error" role="alert">{{ 'Please check the highlighted fields.'|t('spare-change') }}</p>{% endif %}
+                <form method="post" class="sc-form sc-stack">
                     {{ csrfInput() }}
                     {{ actionInput('spare-change/fundraisers/save') }}
                     {{ hiddenInput('campaign', parent.id) }}
                     {% if page %}{{ hiddenInput('page', page.id) }}{% endif %}
-                    <label class="sc-field"><span>{{ 'Page title'|t('spare-change') }}</span><input class="sc-input" name="title" maxlength="120" required value="{{ page.title ?? '' }}"></label>
-                    {% if errors.title ?? false %}<p class="sc-error">{{ errors.title }}</p>{% endif %}
-                    <p></p>
-                    <label class="sc-field"><span>{{ 'Your story'|t('spare-change') }}</span><textarea name="story" rows="8" maxlength="5000">{{ page.story ?? '' }}</textarea></label>
-                    {% if errors.story ?? false %}<p class="sc-error">{{ errors.story }}</p>{% endif %}
-                    <p></p>
-                    <label class="sc-field"><span>{{ 'Your goal ({currency}, optional)'|t('spare-change', { currency: settings.getBaseCurrency() }) }}</span><input class="sc-input" name="goal" inputmode="decimal" value="{{ page and page.goalAmount ? page.getGoalAmountDecimal() : '' }}"></label>
-                    {% if errors.goal ?? false %}<p class="sc-error">{{ errors.goal }}</p>{% endif %}
-                    <p></p>
+                    <label class="sc-field"><span>{{ 'Page title'|t('spare-change') }} <span class="sc-required">({{ 'required'|t('spare-change') }})</span></span><input class="sc-input" id="sc-fundraiser-title" name="title" maxlength="120" required value="{{ page.title ?? '' }}"{% if errors.title ?? false %} aria-invalid="true" aria-describedby="sc-fundraiser-title-error"{% endif %}></label>
+                    {% if errors.title ?? false %}<p class="sc-error" id="sc-fundraiser-title-error">{{ errors.title }}</p>{% endif %}
+                    <label class="sc-field"><span>{{ 'Your story'|t('spare-change') }}</span><textarea id="sc-fundraiser-story" name="story" rows="8" maxlength="5000"{% if errors.story ?? false %} aria-invalid="true" aria-describedby="sc-fundraiser-story-error"{% endif %}>{{ page.story ?? '' }}</textarea></label>
+                    {% if errors.story ?? false %}<p class="sc-error" id="sc-fundraiser-story-error">{{ errors.story }}</p>{% endif %}
+                    <label class="sc-field"><span>{{ 'Your goal ({currency}, optional)'|t('spare-change', { currency: settings.getBaseCurrency() }) }}</span><input class="sc-input" id="sc-fundraiser-goal" name="goal" inputmode="decimal"{% if errors.goal ?? false %} aria-invalid="true" aria-describedby="sc-fundraiser-goal-error"{% endif %} value="{{ page and page.goalAmount ? page.getGoalAmountDecimal() : '' }}"></label>
+                    {% if errors.goal ?? false %}<p class="sc-error" id="sc-fundraiser-goal-error">{{ errors.goal }}</p>{% endif %}
                     <button type="submit" class="sc-button">{{ page ? 'Save'|t('app') : 'Create my page'|t('spare-change') }}</button>
                     {% if parent.approveFundraisers and not page %}
                         <p class="sc-muted">{{ 'We’ll have a quick look before your page goes live.'|t('spare-change') }}</p>

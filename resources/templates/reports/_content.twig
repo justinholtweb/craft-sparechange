@@ -3,10 +3,10 @@
         <section class="sc-card">
             <h2>{{ heading }}</h2>
             <table class="sc-table">
-                <thead><tr><th></th><th>{{ 'Net raised'|t('spare-change') }}</th><th>{{ 'Donations'|t('spare-change') }}</th></tr></thead>
+                <thead><tr><th scope="col"><span class="sc-visually-hidden">{{ 'Name'|t('spare-change') }}</span></th><th scope="col">{{ 'Net raised'|t('spare-change') }}</th><th scope="col">{{ 'Donations'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for row in rows %}
-                    <tr><td>{{ row.label ?? row.key }}</td><td>{{ craft.spareChange.money(row.net, currency) }}</td><td>{{ row.count }}</td></tr>
+                    <tr><th scope="row">{{ row.label ?? row.key }}</th><td>{{ craft.spareChange.money(row.net, currency) }}</td><td>{{ row.count }}</td></tr>
                 {% endfor %}
                 </tbody>
             </table>
@@ -36,9 +36,10 @@
         <h2>{{ 'By month'|t('spare-change') }}</h2>
         {% set top = monthly|length ? (max(monthly) ?: 1) : 1 %}
         <table class="sc-table">
+            <thead><tr><th scope="col">{{ 'Month'|t('spare-change') }}</th><th scope="col">{{ 'Net'|t('spare-change') }}</th><th scope="col"><span class="sc-visually-hidden">{{ 'Compared with the best month'|t('spare-change') }}</span></th></tr></thead>
             <tbody>
             {% for month, net in monthly %}
-                <tr><td>{{ (month ~ '-01')|date('M Y') }}</td><td>{{ craft.spareChange.money(net, currency) }}</td><td><progress class="sc-meter" max="{{ top }}" value="{{ net }}"></progress></td></tr>
+                <tr><th scope="row">{{ (month ~ '-01')|date('M Y') }}</th><td>{{ craft.spareChange.money(net, currency) }}</td><td><progress class="sc-meter" max="{{ top }}" value="{{ net }}" aria-label="{{ '{label}: {percent}% of the best month'|t('spare-change', { label: (month ~ '-01')|date('M Y'), percent: (net / top * 100)|round }) }}"></progress></td></tr>
             {% endfor %}
             </tbody>
         </table>

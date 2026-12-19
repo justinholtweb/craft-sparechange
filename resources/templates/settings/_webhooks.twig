@@ -2,16 +2,16 @@
     <p class="sc-light">{{ 'Every webhook delivery that passed its signature check, newest first. A delivery is recorded once per event id, so a gateway retrying the same event is answered without doing anything twice.'|t('spare-change') }}</p>
 
     <nav class="sc-filters" aria-label="{{ 'Filter by status'|t('spare-change') }}">
-        <a class="{{ not status ? 'is-active' }}" href="{{ cpUrl('spare-change/settings/webhooks') }}">{{ 'All'|t }}</a>
+        <a class="{{ not status ? 'is-active' }}"{% if not status %} aria-current="page"{% endif %} href="{{ cpUrl('spare-change/settings/webhooks') }}">{{ 'All'|t }}</a>
         {% for value in ['processed', 'ignored', 'failed'] %}
-            <a class="{{ status == value ? 'is-active' }}" href="{{ cpUrl('spare-change/settings/webhooks', { status: value }) }}">{{ value|capitalize }}</a>
+            <a class="{{ status == value ? 'is-active' }}"{% if status == value %} aria-current="page"{% endif %} href="{{ cpUrl('spare-change/settings/webhooks', { status: value }) }}">{{ value|capitalize }}</a>
         {% endfor %}
     </nav>
 
     <section class="sc-card">
         {% if rows|length %}
             <table class="sc-table">
-                <thead><tr><th>#</th><th>{{ 'Gateway'|t('spare-change') }}</th><th>{{ 'Event'|t('spare-change') }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Tries'|t('spare-change') }}</th><th>{{ 'Received'|t('spare-change') }}</th><th>{{ 'Outcome'|t('spare-change') }}</th><th></th></tr></thead>
+                <thead><tr><th scope="col">#</th><th scope="col">{{ 'Gateway'|t('spare-change') }}</th><th scope="col">{{ 'Event'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col">{{ 'Tries'|t('spare-change') }}</th><th scope="col">{{ 'Received'|t('spare-change') }}</th><th scope="col">{{ 'Outcome'|t('spare-change') }}</th><th scope="col"><span class="sc-visually-hidden">{{ 'Actions'|t('spare-change') }}</span></th></tr></thead>
                 <tbody>
                 {% for row in rows %}
                     <tr>
@@ -22,7 +22,7 @@
                         <td>{{ row.attempts }}</td>
                         <td>{{ row.dateReceived|datetime('short') }}</td>
                         <td class="sc-mono">{{ row.error }}</td>
-                        <td>{% if row.status == 'failed' %}<button type="button" class="sc-button" data-sc-action="{{ cpUrl('spare-change/settings/webhooks/' ~ row.id ~ '/retry') }}" data-sc-error="{{ 'It failed again; see the error on the row.'|t('spare-change') }}" data-sc-reload>{{ 'Retry'|t('spare-change') }}</button>{% endif %}</td>
+                        <td>{% if row.status == 'failed' %}<button type="button" class="sc-button" data-sc-action="{{ cpUrl('spare-change/settings/webhooks/' ~ row.id ~ '/retry') }}" data-sc-error="{{ 'It failed again; see the error on the row.'|t('spare-change') }}" data-sc-reload>{{ 'Retry'|t('spare-change') }}<span class="sc-visually-hidden"> #{{ row.id }}</span></button>{% endif %}</td>
                     </tr>
                 {% endfor %}
                 </tbody>

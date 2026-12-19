@@ -34,7 +34,7 @@
         <h2>{{ 'Donations'|t('spare-change') }}</h2>
         {% if donations|length %}
             <table class="sc-table">
-                <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Amount'|t('spare-change') }}</th><th>{{ 'Campaign'|t('spare-change') }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
+                <thead><tr><th scope="col">{{ 'Date'|t('spare-change') }}</th><th scope="col">{{ 'Amount'|t('spare-change') }}</th><th scope="col">{{ 'Campaign'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col">{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for donation in donations %}
                     <tr>
@@ -56,6 +56,7 @@
         <section class="sc-card">
             <h2>{{ 'Recurring gifts'|t('spare-change') }}</h2>
             <table class="sc-table">
+                <thead><tr><th scope="col">{{ 'Gift'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col">{{ 'Gateway'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for subscription in subscriptions %}
                     <tr>

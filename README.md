@@ -46,3 +46,5 @@ Then go to **Settings → Plugins → Spare Change → Gateways**, add your Stri
 ## Documentation
 
 See [`docs/`](docs): installation, configuration, gateways and webhooks, templates and the Twig API, recurring giving, privacy, FAQ and troubleshooting.
+
+[ACCESSIBILITY.md](ACCESSIBILITY.md) covers what the public pages and the control panel do for accessibility (target WCAG 2.2 AA), what has been checked, and what hasn't yet.
