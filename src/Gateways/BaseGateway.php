@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways;
 
-use Illuminate\Database\UniqueConstraintViolationException;
-use CraftCms\Cms\Support\Str;
-use craft\db\Query;
-use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
+use DateTimeZone;
+use Exception;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Gateways\Http\TransportInterface;
 use JustinHoltWeb\SpareChange\Models\GatewayEvent;
@@ -116,7 +118,7 @@ abstract class BaseGateway implements GatewayInterface
     }
 
     /** Builds an event stamped with this gateway. */
-    protected function event(\JustinHoltWeb\SpareChange\Enums\EventType $type, bool $testMode, array $props = []): GatewayEvent
+    protected function event(EventType $type, bool $testMode, array $props = []): GatewayEvent
     {
         return GatewayEvent::make($type, $this->getHandle(), $testMode, $props);
     }
@@ -124,33 +126,26 @@ abstract class BaseGateway implements GatewayInterface
     /** A value remembered across requests (PayPal plan ids, certificates). */
     protected function cacheGet(string $key): ?string
     {
-        $value = (new Query())
-            ->select(['value'])
-            ->from(Tables::GATEWAY_CACHE)
-            ->where(['gateway' => $this->getHandle(), 'cacheKey' => $key])
-            ->scalar();
+        $value = DB::table(Tables::GATEWAY_CACHE)
+            ->where('gateway', $this->getHandle())
+            ->where('cacheKey', $key)
+            ->value('value');
 
         return is_string($value) ? $value : null;
     }
 
     protected function cacheSet(string $key, string $value): void
     {
-        $now = Db::date(new DateTime());
         $where = ['gateway' => $this->getHandle(), 'cacheKey' => $key];
 
-        if ((new Query())->from(Tables::GATEWAY_CACHE)->where($where)->exists()) {
-            Db::update(Tables::GATEWAY_CACHE, ['value' => $value, 'dateUpdated' => $now], $where, [], false);
+        if (Db::applyWhere(DB::table(Tables::GATEWAY_CACHE), $where)->exists()) {
+            Db::update(Tables::GATEWAY_CACHE, ['value' => $value], $where);
 
             return;
         }
 
         try {
-            Db::insert(Tables::GATEWAY_CACHE, $where + [
-                'value' => $value,
-                'dateCreated' => $now,
-                'dateUpdated' => $now,
-                'uid' => (string) Str::uuid(),
-            ]);
+            Db::insert(Tables::GATEWAY_CACHE, $where + ['value' => $value]);
         } catch (UniqueConstraintViolationException) {
             // Another request cached it first; theirs is as good as ours.
         }
@@ -160,13 +155,13 @@ abstract class BaseGateway implements GatewayInterface
     protected static function date(mixed $value): ?DateTime
     {
         if (is_int($value) || (is_string($value) && ctype_digit($value))) {
-            return (new DateTime('@' . $value))->setTimezone(new \DateTimeZone('UTC'));
+            return new DateTime('@'.$value)->setTimezone(new DateTimeZone('UTC'));
         }
 
         if (is_string($value) && $value !== '') {
             try {
                 return new DateTime($value);
-            } catch (\Exception) {
+            } catch (Exception) {
                 return null;
             }
         }

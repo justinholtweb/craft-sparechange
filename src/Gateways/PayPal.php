@@ -30,9 +30,10 @@ use function CraftCms\Cms\t;
  * **Recurring.** Plans are created on demand per amount/currency/interval and cached. The first
  * and every later payment arrive as `PAYMENT.SALE.COMPLETED` under the subscription id.
  *
- * **Return URL.** PayPal appends `?token=<order id>`, which Craft 5.9+ rejects with a 400 before
- * any controller runs; {@see \JustinHoltWeb\SpareChange\Plugin::rescuePayPalReturnToken()}
- * renames it on our own return route.
+ * **Return URL.** PayPal appends `?token=<order id>`. Craft 5.9+ rejected an unknown token with a
+ * 400, so Spare Change 5 renamed it to `paypalToken`; Craft 6 lets an unknown token through, so
+ * it arrives as `token`. Either way it is only a hint: the order captured is always the one stored
+ * on the donation.
  *
  * Amounts travel as decimal strings ("10.00") and are parsed with {@see Money::toMinor()}.
  *
@@ -159,7 +160,7 @@ class PayPal extends BaseGateway
 
     public function completeReturn(Donation $donation, array $query): array
     {
-        $orderId = $query['paypalToken'] ?? null;
+        $orderId = $query['token'] ?? $query['paypalToken'] ?? null;
         $subscriptionId = $query['subscription_id'] ?? null;
 
         if (is_string($subscriptionId) && $subscriptionId !== '' && $donation->subscriptionId !== null) {

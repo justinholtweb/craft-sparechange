@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\db\Query;
-use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use DateTimeZone;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
@@ -37,26 +40,30 @@ class Reports
     {
         $base = $this->base($from, $to);
 
-        $row = (clone $base)
-            ->select([
-                'count' => 'COUNT(*)',
-                'gross' => 'COALESCE(SUM([[baseAmount]]), 0)',
-                'net' => Plugin::getInstance()->donors->netBaseExpression(),
-                'fees' => 'COALESCE(SUM(ROUND([[feeAmount]] * 1.0 * [[baseAmount]] / CASE WHEN [[amount]] > 0 THEN [[amount]] ELSE 1 END)), 0)',
-                'donors' => 'COUNT(DISTINCT [[donorId]])',
-                'recurring' => "COALESCE(SUM(CASE WHEN [[frequency]] <> 'once' THEN 1 ELSE 0 END), 0)",
-            ])
-            ->andWhere(['paymentStatus' => array_merge(DonationStatus::countingValues(), [DonationStatus::Refunded->value])])
-            ->one();
+        [$baseAmount, $fee, $amount, $donor, $frequency] = array_map(
+            Db::column(...),
+            ['baseAmount', 'feeAmount', 'amount', 'donorId', 'frequency'],
+        );
 
-        $gross = (int)($row['gross'] ?? 0);
-        $net = (int)($row['net'] ?? 0);
-        $count = (int)($row['count'] ?? 0);
+        $row = $base
+            ->selectRaw(implode(', ', [
+                'COUNT(*) as n',
+                "COALESCE(SUM($baseAmount), 0) as gross",
+                Plugin::getInstance()->donors->netBaseExpression().' as net',
+                "COALESCE(SUM(ROUND($fee * 1.0 * $baseAmount / CASE WHEN $amount > 0 THEN $amount ELSE 1 END)), 0) as fees",
+                "COUNT(DISTINCT $donor) as donors",
+                "COALESCE(SUM(CASE WHEN $frequency <> 'once' THEN 1 ELSE 0 END), 0) as recurring",
+            ]))
+            ->whereIn('paymentStatus', array_merge(DonationStatus::countingValues(), [DonationStatus::Refunded->value]))
+            ->first();
 
-        $newDonors = (int)(new Query())
-            ->from(Tables::DONORS)
-            ->where(['>=', 'firstDonationAt', Db::date($from)])
-            ->andWhere(['<', 'firstDonationAt', Db::date($to)])
+        $gross = (int) ($row->gross ?? 0);
+        $net = (int) ($row->net ?? 0);
+        $count = (int) ($row->n ?? 0);
+
+        $newDonors = DB::table(Tables::DONORS)
+            ->where('firstDonationAt', '>=', Db::date($from))
+            ->where('firstDonationAt', '<', Db::date($to))
             ->count();
 
         return [
@@ -64,11 +71,11 @@ class Reports
             'gross' => $gross,
             'refunds' => max(0, $gross - $net),
             'net' => $net,
-            'fees' => (int)($row['fees'] ?? 0),
+            'fees' => (int) ($row->fees ?? 0),
             'average' => $count > 0 ? (int)round($gross / $count) : 0,
-            'donors' => (int)($row['donors'] ?? 0),
+            'donors' => (int) ($row->donors ?? 0),
             'newDonors' => $newDonors,
-            'recurring' => (int)($row['recurring'] ?? 0),
+            'recurring' => (int) ($row->recurring ?? 0),
             'mrr' => Plugin::getInstance()->subscriptions->getMonthlyRecurring(),
             'retention' => $this->retention($from, $to),
         ];
@@ -82,17 +89,20 @@ class Reports
     public function breakdown(string $column, DateTime $from, DateTime $to): array
     {
         if (!in_array($column, ['campaignId', 'fundUid', 'gateway', 'frequency', 'currency'], true)) {
-            throw new \InvalidArgumentException("Can't group by $column.");
+            throw new InvalidArgumentException("Can't group by $column.");
         }
 
-        $rows = $this->base($from, $to)
-            ->select(['key' => "[[$column]]", 'net' => Plugin::getInstance()->donors->netBaseExpression(), 'count' => 'COUNT(*)'])
-            ->andWhere(['paymentStatus' => DonationStatus::countingValues()])
-            ->groupBy(["[[$column]]"])
-            ->orderBy(['net' => SORT_DESC])
-            ->all();
+        // $column is one of the allowlisted names above, so it is safe to quote into the SQL.
+        $quoted = Db::column($column);
 
-        return array_map(static fn(array $r) => ['key' => $r['key'], 'net' => (int)$r['net'], 'count' => (int)$r['count']], $rows);
+        return $this->base($from, $to)
+            ->selectRaw("$quoted as grp, ".Plugin::getInstance()->donors->netBaseExpression().' as net, COUNT(*) as n')
+            ->whereIn('paymentStatus', DonationStatus::countingValues())
+            ->groupBy($column)
+            ->orderByDesc('net')
+            ->get()
+            ->map(static fn (object $r) => ['key' => $r->grp, 'net' => (int) $r->net, 'count' => (int) $r->n])
+            ->all();
     }
 
     /**
@@ -104,7 +114,7 @@ class Reports
      */
     public function monthly(DateTime $from, DateTime $to): array
     {
-        $zone = new DateTimeZone(Craft::$app->getTimeZone());
+        $zone = new DateTimeZone(date_default_timezone_get());
         $months = [];
         $cursor = (clone $from)->setTimezone($zone)->modify('first day of this month')->setTime(0, 0);
         $end = (clone $to)->setTimezone($zone);
@@ -116,14 +126,14 @@ class Reports
 
         $rows = $this->base($from, $to)
             ->select(['paidAt', 'baseAmount', 'totalAmount', 'refundedAmount'])
-            ->andWhere(['paymentStatus' => DonationStatus::countingValues()])
-            ->all();
+            ->whereIn('paymentStatus', DonationStatus::countingValues())
+            ->get();
 
         foreach ($rows as $row) {
-            $key = (new DateTime((string)$row['paidAt'], new DateTimeZone('UTC')))->setTimezone($zone)->format('Y-m');
-            $net = (int)$row['refundedAmount'] > 0 && (int)$row['totalAmount'] > 0
-                ? (int)round((int)$row['baseAmount'] * ((int)$row['totalAmount'] - (int)$row['refundedAmount']) / (int)$row['totalAmount'])
-                : (int)$row['baseAmount'];
+            $key = new DateTime((string) $row->paidAt, new DateTimeZone('UTC'))->setTimezone($zone)->format('Y-m');
+            $net = (int) $row->refundedAmount > 0 && (int) $row->totalAmount > 0
+                ? (int) round((int) $row->baseAmount * ((int) $row->totalAmount - (int) $row->refundedAmount) / (int) $row->totalAmount)
+                : (int) $row->baseAmount;
 
             if (array_key_exists($key, $months)) {
                 $months[$key] += $net;
@@ -162,26 +172,28 @@ class Reports
     {
         $rows = $this->base($from, $to)
             ->select(['firstName', 'lastName', 'address', 'paidAt', 'amount', 'currency', 'reference'])
-            ->andWhere(['giftAid' => true, 'currency' => 'GBP', 'paymentStatus' => [DonationStatus::Paid->value]])
-            ->andWhere(['anonymizedAt' => null])
-            ->orderBy(['paidAt' => SORT_ASC])
-            ->all();
+            ->where('giftAid', true)
+            ->where('currency', 'GBP')
+            ->where('paymentStatus', DonationStatus::Paid->value)
+            ->whereNull('anonymizedAt')
+            ->orderBy('paidAt')
+            ->get();
 
         $out = [];
 
         foreach ($rows as $row) {
-            $address = json_decode((string)$row['address'], true) ?: [];
+            $address = json_decode((string) $row->address, true) ?: [];
             $out[] = [
                 'Title' => '',
-                'First name' => (string)$row['firstName'],
-                'Last name' => (string)$row['lastName'],
+                'First name' => (string) $row->firstName,
+                'Last name' => (string) $row->lastName,
                 'House name or number' => (string)($address['line1'] ?? ''),
                 'Postcode' => strtoupper((string)($address['postalCode'] ?? '')),
                 'Aggregated donations' => '',
                 'Sponsored event' => 'No',
-                'Donation date' => (new DateTime((string)$row['paidAt'], new DateTimeZone('UTC')))->format('d/m/y'),
-                'Amount' => \JustinHoltWeb\SpareChange\Helpers\Money::toDecimal((int)$row['amount'], 'GBP'),
-                'Reference' => (string)$row['reference'],
+                'Donation date' => new DateTime((string) $row->paidAt, new DateTimeZone('UTC'))->format('d/m/y'),
+                'Amount' => Money::toDecimal((int) $row->amount, 'GBP'),
+                'Reference' => (string) $row->reference,
             ];
         }
 
@@ -191,23 +203,23 @@ class Reports
     // Private Methods
     // =========================================================================
 
-    private function base(DateTime $from, DateTime $to): Query
+    private function base(DateTime $from, DateTime $to): Builder
     {
-        return (new Query())
-            ->from(Tables::DONATIONS)
-            ->where(['testMode' => false])
-            ->andWhere(['>=', 'paidAt', Db::date($from)])
-            ->andWhere(['<', 'paidAt', Db::date($to)]);
+        return DB::table(Tables::DONATIONS)
+            ->where('testMode', false)
+            ->where('paidAt', '>=', Db::date($from))
+            ->where('paidAt', '<', Db::date($to));
     }
 
     /** @return int[] */
     private function donorIds(DateTime $from, DateTime $to): array
     {
-        return array_map('intval', $this->base($from, $to)
-            ->select(['donorId'])
+        return $this->base($from, $to)
             ->distinct()
-            ->andWhere(['paymentStatus' => DonationStatus::countingValues()])
-            ->andWhere(['not', ['donorId' => null]])
-            ->column());
+            ->whereIn('paymentStatus', DonationStatus::countingValues())
+            ->whereNotNull('donorId')
+            ->pluck('donorId')
+            ->map(static fn ($id) => (int) $id)
+            ->all();
     }
 }

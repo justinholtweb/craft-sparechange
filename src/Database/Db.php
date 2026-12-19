@@ -92,6 +92,26 @@ final class Db
         return $query->update($columns);
     }
 
+    /**
+     * Deletes the rows `$where` matches and returns how many went.
+     *
+     * @param  array<string, mixed>|Closure(Builder): mixed  $where
+     */
+    public static function delete(string $table, array|Closure $where): int
+    {
+        $query = LaravelDb::table($table);
+
+        $where instanceof Closure ? $where($query) : self::applyWhere($query, $where);
+
+        return $query->delete();
+    }
+
+    /** A column name quoted for the connection's grammar, for raw expressions. */
+    public static function column(string $name): string
+    {
+        return LaravelDb::getQueryGrammar()->wrap($name);
+    }
+
     /** @param array<string, mixed> $where */
     public static function applyWhere(Builder $query, array $where): Builder
     {

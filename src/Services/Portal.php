@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\db\Query;
-use JustinHoltWeb\SpareChange\Database\Db;
+use CraftCms\Cms\Support\DateTimeHelper;
+use CraftCms\Cms\Support\Str;
 use DateTime;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use JustinHoltWeb\SpareChange\Database\Db;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
 
+use function CraftCms\Cms\currentUserElement;
 use function CraftCms\Cms\site_url;
 /**
  * Who is looking at the donor portal (Pro).
@@ -37,7 +42,7 @@ class Portal
     /** The donor the current visitor may see, or null. */
     public function getCurrentDonor(): ?Donor
     {
-        $user = Craft::$app->getUser()->getIdentity();
+        $user = currentUserElement();
 
         if ($user !== null) {
             $donor = Donor::find()->userId($user->id)->one();
@@ -55,7 +60,7 @@ class Portal
             }
         }
 
-        $id = Craft::$app->getSession()->get(self::SESSION_KEY);
+        $id = app()->runningInConsole() ? null : session()->get(self::SESSION_KEY);
 
         return is_int($id) ? Donor::find()->id($id)->anonymized(false)->one() : null;
     }
@@ -71,15 +76,12 @@ class Portal
             return;
         }
 
-        $cache = Craft::$app->getCache();
-        $key = 'spare-change:portal-link:' . $donor->id;
-
         // One link per donor per minute, so the form can't be used to flood somebody's inbox.
-        if ($cache->get($key)) {
+        // `add` is atomic: of two requests at once, one sends.
+        if (! Cache::add('spare-change:portal-link:'.$donor->id, 1, 60)) {
             return;
         }
 
-        $cache->set($key, 1, 60);
         $token = $this->createToken($donor);
         $link = site_url(trim(Plugin::getInstance()->getSettings()->portalPath, '/'), [self::LINK_PARAM => $token]);
 
@@ -89,7 +91,7 @@ class Portal
     /** Creates a single-use token for a donor and returns it (the only time it exists in clear). */
     public function createToken(Donor $donor): string
     {
-        $token = StringHelper::randomString(40);
+        $token = Str::random(40);
         $minutes = max(1, Plugin::getInstance()->getSettings()->portalLinkMinutes);
 
         Db::insert(Tables::PORTAL_TOKENS, [
@@ -111,23 +113,26 @@ class Portal
         }
 
         $hash = hash('sha256', $token);
-        $row = (new Query())->from(Tables::PORTAL_TOKENS)->where(['tokenHash' => $hash, 'usedAt' => null])->one();
+        $row = DB::table(Tables::PORTAL_TOKENS)->where('tokenHash', $hash)->whereNull('usedAt')->first();
+        $expires = $row !== null ? DateTimeHelper::toDateTime($row->expiresAt) : false;
 
-        if ($row === null || \craft\helpers\DateTimeHelper::toDateTime($row['expiresAt']) < new DateTime()) {
+        if ($row === null || $expires === false || $expires < new DateTime()) {
             return null;
         }
 
         // Spend it with a conditional update: of two simultaneous clicks, one wins.
-        $spent = Db::update(Tables::PORTAL_TOKENS, ['usedAt' => Db::date(new DateTime())], ['id' => $row['id'], 'usedAt' => null]);
+        $spent = Db::update(Tables::PORTAL_TOKENS, ['usedAt' => Db::date(new DateTime())], ['id' => (int) $row->id, 'usedAt' => null]);
 
         if ($spent !== 1) {
             return null;
         }
 
-        $donor = Donor::find()->id((int)$row['donorId'])->anonymized(false)->one();
+        $donor = Donor::find()->id((int) $row->donorId)->anonymized(false)->one();
 
-        if ($donor !== null && !Craft::$app->getRequest()->getIsConsoleRequest()) {
-            Craft::$app->getSession()->set(self::SESSION_KEY, (int)$donor->id);
+        if ($donor !== null && ! app()->runningInConsole()) {
+            // A new session id on sign-in, so a session id planted before the click is worthless.
+            session()->regenerate();
+            session()->put(self::SESSION_KEY, (int) $donor->id);
         }
 
         return $donor;
@@ -135,16 +140,16 @@ class Portal
 
     public function signOut(): void
     {
-        Craft::$app->getSession()->remove(self::SESSION_KEY);
+        session()->forget(self::SESSION_KEY);
     }
 
     /** Removes spent and expired tokens. */
     public function prune(): int
     {
-        return Db::delete(Tables::PORTAL_TOKENS, [
-            'or',
-            ['not', ['usedAt' => null]],
-            ['<', 'expiresAt', Db::date(new DateTime())],
-        ]);
+        $now = Db::now();
+
+        return DB::table(Tables::PORTAL_TOKENS)
+            ->where(static fn (Builder $q) => $q->whereNotNull('usedAt')->orWhere('expiresAt', '<', $now))
+            ->delete();
     }
 }

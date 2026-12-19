@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use Illuminate\Support\Facades\Log;
-use Illuminate\Database\UniqueConstraintViolationException;
-use CraftCms\Cms\Support\Facades\Users;
 use CraftCms\Cms\Support\Facades\Elements;
-use craft\db\Query;
-use craft\elements\User;
-use craft\events\DeleteElementEvent;
-use craft\events\ElementEvent;
-use JustinHoltWeb\SpareChange\Database\Db;
+use CraftCms\Cms\Support\Facades\Search;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\User\Elements\User;
 use DateTime;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use JustinHoltWeb\SpareChange\Database\Db;
+use Throwable;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
@@ -125,11 +125,11 @@ class Donors
 
         $this->linkUserIfVerified($donor, $donation->userId);
 
-        Db::update(Tables::DONATIONS, ['donorId' => $donor->id], ['id' => $donation->id], [], false);
+        Db::update(Tables::DONATIONS, ['donorId' => $donor->id], ['id' => $donation->id], false);
         $donation->donorId = $donor->id;
 
         if ($donation->giftAid && $donor->giftAidDeclaredAt === null) {
-            Db::update(Tables::DONORS, ['giftAidDeclaredAt' => Db::date(new DateTime())], ['id' => $donor->id], [], false);
+            Db::update(Tables::DONORS, ['giftAidDeclaredAt' => Db::date(new DateTime())], ['id' => $donor->id], false);
         }
 
         return $donor;
@@ -151,7 +151,7 @@ class Donors
             return;
         }
 
-        Db::update(Tables::DONORS, ['userId' => $user->id], ['id' => $donor->id, 'userId' => null], [], false);
+        Db::update(Tables::DONORS, ['userId' => $user->id], ['id' => $donor->id, 'userId' => null], false);
         $donor->userId = $user->id;
     }
 
@@ -160,23 +160,20 @@ class Donors
      */
     public function recomputeTotals(int $donorId): void
     {
-        $row = (new Query())
-            ->select([
-                'net' => $this->netBaseExpression(),
-                'count' => 'COUNT(*)',
-                'first' => 'MIN([[paidAt]])',
-                'last' => 'MAX([[paidAt]])',
-            ])
-            ->from(Tables::DONATIONS)
-            ->where(['donorId' => $donorId, 'testMode' => false, 'paymentStatus' => DonationStatus::countingValues()])
-            ->one();
+        $paidAt = Db::column('paidAt');
+        $row = DB::table(Tables::DONATIONS)
+            ->selectRaw($this->netBaseExpression().' as net, COUNT(*) as n, MIN('.$paidAt.') as first, MAX('.$paidAt.') as last')
+            ->where('donorId', $donorId)
+            ->where('testMode', false)
+            ->whereIn('paymentStatus', DonationStatus::countingValues())
+            ->first();
 
         Db::update(Tables::DONORS, [
-            'lifetimeAmount' => (int)($row['net'] ?? 0),
-            'donationCount' => (int)($row['count'] ?? 0),
-            'firstDonationAt' => $row['first'] ?? null,
-            'lastDonationAt' => $row['last'] ?? null,
-        ], ['id' => $donorId], [], false);
+            'lifetimeAmount' => (int) ($row->net ?? 0),
+            'donationCount' => (int) ($row->n ?? 0),
+            'firstDonationAt' => $row->first ?? null,
+            'lastDonationAt' => $row->last ?? null,
+        ], ['id' => $donorId], false);
     }
 
     /**
@@ -184,9 +181,11 @@ class Donors
      */
     public function netBaseExpression(): string
     {
-        return 'COALESCE(SUM(CASE WHEN [[refundedAmount]] > 0 AND [[totalAmount]] > 0 '
-            . 'THEN ROUND([[baseAmount]] * 1.0 * ([[totalAmount]] - [[refundedAmount]]) / [[totalAmount]]) '
-            . 'ELSE [[baseAmount]] END), 0)';
+        [$refunded, $total, $base] = [Db::column('refundedAmount'), Db::column('totalAmount'), Db::column('baseAmount')];
+
+        return "COALESCE(SUM(CASE WHEN $refunded > 0 AND $total > 0 "
+            ."THEN ROUND($base * 1.0 * ($total - $refunded) / $total) "
+            ."ELSE $base END), 0)";
     }
 
     // Privacy
@@ -207,8 +206,7 @@ class Donors
         }
 
         $now = Db::date(new DateTime());
-        $db = Craft::$app->getDb();
-        $transaction = $db->beginTransaction();
+        DB::beginTransaction();
 
         try {
             Db::update(Tables::DONORS, [
@@ -222,7 +220,7 @@ class Donors
                 'gatewayRefs' => null,
                 'erasureRequestedAt' => null,
                 'anonymizedAt' => $now,
-            ], ['id' => $donor->id], [], false);
+            ], ['id' => $donor->id], false);
 
             Db::update(Tables::DONATIONS, [
                 'firstName' => null,
@@ -237,50 +235,47 @@ class Donors
                 'ipHash' => null,
                 'userId' => null,
                 'anonymizedAt' => $now,
-            ], ['donorId' => $donor->id], [], false);
+            ], ['donorId' => $donor->id], false);
 
             Db::delete(Tables::PORTAL_TOKENS, ['donorId' => $donor->id]);
 
-            $transaction->commit();
-        } catch (\Throwable $e) {
-            $transaction->rollBack();
+            DB::commit();
+        } catch (Throwable $e) {
+            DB::rollBack();
+
             throw $e;
         }
 
         // The search index holds the old keywords; rebuild them from the scrubbed rows.
-        $search = Craft::$app->getSearch();
-
         if (($fresh = Donor::find()->id($donor->id)->one()) !== null) {
-            $search->indexElementAttributes($fresh);
+            Search::indexElementAttributes($fresh);
         }
 
         foreach (Donation::find()->donorId($donor->id)->all() as $donation) {
-            $search->indexElementAttributes($donation);
+            Search::indexElementAttributes($donation);
         }
 
-        Log::info("Donor {$donor->id} anonymized.");
+        Log::info("Spare Change anonymized donor {$donor->id}.");
     }
 
     /**
-     * Before a user is deleted (read now: a hard delete nulls the foreign key before
-     * `EVENT_AFTER_DELETE_ELEMENT` fires).
+     * Before a user is deleted (read now: a hard delete nulls the foreign key before anything
+     * that runs after the delete could see it).
      */
-    public function handleUserBeforeDelete(DeleteElementEvent $event): void
+    public function handleUserBeforeDelete(User $user, bool $hardDelete): void
     {
-        $user = $event->element;
-
-        if (!$user instanceof User || $user->id === null) {
+        if ($user->id === null) {
             return;
         }
 
         $settings = Plugin::getInstance()->getSettings();
 
-        $hard = $event->hardDelete || $user->hardDelete;
+        $hard = $hardDelete || $user->hardDelete;
 
         foreach (Donor::find()->userId($user->id)->all() as $donor) {
             if ($settings->onUserDelete === Settings::ON_USER_DELETE_DETACH) {
                 if ($hard) {
-                    Db::update(Tables::DONORS, ['userId' => null], ['id' => $donor->id], [], false);
+                    Db::update(Tables::DONORS, ['userId' => null], ['id' => $donor->id], false);
                 }
 
                 continue;
@@ -289,18 +284,16 @@ class Donors
             if ($hard) {
                 $this->anonymize($donor);
             } else {
-                Db::update(Tables::DONORS, ['erasureRequestedAt' => Db::date(new DateTime())], ['id' => $donor->id], [], false);
+                Db::update(Tables::DONORS, ['erasureRequestedAt' => Db::date(new DateTime())], ['id' => $donor->id], false);
             }
         }
     }
 
     /** A restored user takes their donor record back intact. */
-    public function handleUserRestored(ElementEvent $event): void
+    public function handleUserRestored(User $user): void
     {
-        $user = $event->element;
-
-        if ($user instanceof User && $user->id !== null) {
-            Db::update(Tables::DONORS, ['erasureRequestedAt' => null], ['userId' => $user->id], [], false);
+        if ($user->id !== null) {
+            Db::update(Tables::DONORS, ['erasureRequestedAt' => null], ['userId' => $user->id], false);
         }
     }
 

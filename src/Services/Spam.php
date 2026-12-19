@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\db\Query;
-use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use JustinHoltWeb\SpareChange\Support\Signing;
 
 /**
  * The public form's defences, cheapest first: a honeypot, a signed render timestamp, a per-IP
@@ -37,13 +41,13 @@ class Spam
 
     public function ipHash(string $ip): string
     {
-        return hash_hmac('sha256', 'ip:' . $ip, Craft::$app->getConfig()->getGeneral()->securityKey);
+        return Signing::sign('ip:'.$ip, 64);
     }
 
     /** A signed render time for the form. */
     public function timestampValue(?int $time = null): string
     {
-        return Craft::$app->getSecurity()->hashData((string)($time ?? time()));
+        return Crypt::encryptString((string) ($time ?? time()));
     }
 
     /**
@@ -62,9 +66,13 @@ class Spam
         }
 
         if ($settings->minSubmitSeconds > 0) {
-            $signed = Craft::$app->getSecurity()->validateData((string)($input[self::TIMESTAMP] ?? ''));
+            try {
+                $signed = Crypt::decryptString((string) ($input[self::TIMESTAMP] ?? ''));
+            } catch (DecryptException) {
+                $signed = '';
+            }
 
-            if ($signed === false || !ctype_digit($signed)) {
+            if ($signed === '' || ! ctype_digit($signed)) {
                 return 'timestamp';
             }
 
@@ -93,17 +101,11 @@ class Spam
             return true;
         }
 
-        $cache = Craft::$app->getCache();
-        $key = 'spare-change:rate:' . $ipHash . ':' . date('YmdH');
-        $count = (int)$cache->get($key);
+        // Atomic: two requests at once can't both read the same count and both get through.
+        $key = 'spare-change:rate:'.$ipHash.':'.date('YmdH');
+        Cache::add($key, 0, 3700);
 
-        if ($count >= $limit) {
-            return false;
-        }
-
-        $cache->set($key, $count + 1, 3700);
-
-        return true;
+        return (int) Cache::increment($key) <= $limit;
     }
 
     /** Whether this IP's payments have failed too often in the last hour. */
@@ -115,14 +117,11 @@ class Spam
             return false;
         }
 
-        $failures = (new Query())
-            ->from(['e' => Tables::DONATION_EVENTS])
-            ->innerJoin(['d' => Tables::DONATIONS], '[[d.id]] = [[e.donationId]]')
-            ->where([
-                'd.ipHash' => $ipHash,
-                'e.type' => EventType::PaymentFailed->value,
-            ])
-            ->andWhere(['>=', 'e.dateCreated', Db::date((new DateTime())->modify('-1 hour'))])
+        $failures = DB::table(Tables::DONATION_EVENTS.' as e')
+            ->join(Tables::DONATIONS.' as d', 'd.id', '=', 'e.donationId')
+            ->where('d.ipHash', $ipHash)
+            ->where('e.type', EventType::PaymentFailed->value)
+            ->where('e.dateCreated', '>=', Db::date(new DateTime()->modify('-1 hour')))
             ->count();
 
         return (int)$failures >= $threshold;

@@ -6,8 +6,7 @@ namespace JustinHoltWeb\SpareChange\Services;
 
 use CraftCms\Cms\Support\Str;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
-use craft\helpers\ArrayHelper;
-use craft\helpers\ProjectConfig as ProjectConfigHelper;
+use CraftCms\Cms\ProjectConfig\ProjectConfigHelper;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 
 use function CraftCms\Cms\t;
@@ -78,12 +77,12 @@ class Forms
 
     public function getFormByUid(string $uid): ?DonationForm
     {
-        return ArrayHelper::firstWhere($this->getAllForms(), 'uid', $uid);
+        return collect($this->getAllForms())->firstWhere('uid', $uid);
     }
 
     public function getFormByHandle(string $handle): ?DonationForm
     {
-        return ArrayHelper::firstWhere($this->getAllForms(), 'handle', $handle);
+        return collect($this->getAllForms())->firstWhere('handle', $handle);
     }
 
     public function saveForm(DonationForm $form, bool $runValidation = true): bool

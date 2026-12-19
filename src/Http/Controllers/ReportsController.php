@@ -101,7 +101,7 @@ class ReportsController extends Controller
      */
     private function range(): array
     {
-        $zone = new DateTimeZone(Craft::$app->getTimeZone());
+        $zone = new DateTimeZone(date_default_timezone_get());
         $from = DateTimeHelper::toDateTime($this->request->getQueryParam('from')) ?: (new DateTime('first day of this month', $zone))->modify('-11 months');
         $to = DateTimeHelper::toDateTime($this->request->getQueryParam('to')) ?: new DateTime('today', $zone);
 

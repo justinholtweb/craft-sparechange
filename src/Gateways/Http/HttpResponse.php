@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways\Http;
 
-use craft\helpers\Json;
 
 /**
  * A gateway's HTTP answer, reduced to what the gateway classes read.
@@ -32,7 +31,7 @@ class HttpResponse
     /** @return array<string,mixed> */
     public function json(): array
     {
-        $data = Json::decodeIfJson($this->body);
+        $data = json_decode($this->body, true);
 
         return is_array($data) ? $data : [];
     }

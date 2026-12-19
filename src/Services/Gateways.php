@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use JustinHoltWeb\SpareChange\Events\RegisterGatewaysEvent;
+use JustinHoltWeb\SpareChange\Events\GatewayTypesResolving;
 use JustinHoltWeb\SpareChange\Gateways\GatewayInterface;
 use JustinHoltWeb\SpareChange\Gateways\Http\GuzzleTransport;
 use JustinHoltWeb\SpareChange\Gateways\Http\TransportInterface;
@@ -22,11 +22,6 @@ use JustinHoltWeb\SpareChange\Plugin;
  */
 class Gateways
 {
-    // Constants
-    // =========================================================================
-
-    public const EVENT_REGISTER_GATEWAY_TYPES = 'registerGatewayTypes';
-
     // Properties
     // =========================================================================
 
@@ -47,8 +42,7 @@ class Gateways
             return $this->_gateways;
         }
 
-        $event = new RegisterGatewaysEvent(['gateways' => [new Stripe(), new PayPal(), new Offline()]]);
-        $this->trigger(self::EVENT_REGISTER_GATEWAY_TYPES, $event);
+        event($event = new GatewayTypesResolving([new Stripe, new PayPal, new Offline]));
 
         $this->_gateways = [];
 

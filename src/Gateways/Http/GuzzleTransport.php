@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways\Http;
 
+use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 
 /**
- * The production transport: Craft's Guzzle client, TLS verification on, short timeouts, and
+ * The production transport: a Guzzle client, TLS verification on, short timeouts, and
  * HTTP errors returned as responses rather than thrown so the gateway can read the error body.
  *
  * @author Justin Holt
@@ -34,7 +35,7 @@ class GuzzleTransport implements TransportInterface
         }
 
         try {
-            $response = Craft::createGuzzleClient()->request($method, $url, $guzzle);
+            $response = (new Client)->request($method, $url, $guzzle);
         } catch (GuzzleException $e) {
             throw new GatewayHttpException('Could not reach ' . (parse_url($url, PHP_URL_HOST) ?: 'the gateway') . ': ' . $e->getMessage(), null, $e);
         }

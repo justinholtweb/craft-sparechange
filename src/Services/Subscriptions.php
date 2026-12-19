@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use CraftCms\Cms\Support\Str;
-use craft\db\Query;
-use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
+use Illuminate\Support\Facades\DB;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Helpers\Money;
+use JustinHoltWeb\SpareChange\Support\Random;
 use JustinHoltWeb\SpareChange\Models\Subscription;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
@@ -28,7 +29,7 @@ class Subscriptions
 
     public static function newReference(): string
     {
-        return StringHelper::randomStringWithChars('abcdefghijkmnpqrstuvwxyz23456789', 16);
+        return Random::reference();
     }
 
     public function create(Subscription $subscription): Subscription
@@ -36,8 +37,7 @@ class Subscriptions
         $subscription->reference = $subscription->reference !== '' ? $subscription->reference : self::newReference();
         $subscription->uid ??= (string) Str::uuid();
 
-        Db::insert(Tables::SUBSCRIPTIONS, $this->columns($subscription) + ['uid' => $subscription->uid]);
-        $subscription->id = (int)Craft::$app->getDb()->getLastInsertID(Tables::SUBSCRIPTIONS);
+        $subscription->id = Db::insertGetId(Tables::SUBSCRIPTIONS, $this->columns($subscription) + ['uid' => $subscription->uid]);
 
         return $subscription;
     }
@@ -81,7 +81,7 @@ class Subscriptions
 
     public function count(array $where = []): int
     {
-        return (int)(new Query())->from(Tables::SUBSCRIPTIONS)->where($where)->count();
+        return Db::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)->count();
     }
 
     /**
@@ -113,7 +113,7 @@ class Subscriptions
 
         foreach ($this->all(['status' => ['active', 'pastDue'], 'testMode' => false], 10000) as $subscription) {
             $rate = $settings->rateFor($subscription->currency) ?? '1';
-            $base = \JustinHoltWeb\SpareChange\Helpers\Money::convert($subscription->amount, $subscription->currency, $settings->getBaseCurrency(), $rate);
+            $base = Money::convert($subscription->amount, $subscription->currency, $settings->getBaseCurrency(), $rate);
             $total += $base * $subscription->getFrequency()->perYear() / 12;
         }
 
@@ -125,23 +125,22 @@ class Subscriptions
 
     private function one(array $where): ?Subscription
     {
-        $row = (new Query())->from(Tables::SUBSCRIPTIONS)->where($where)->one();
+        $row = Db::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)->first();
 
-        return $row ? new Subscription($row) : null;
+        return $row !== null ? new Subscription((array) $row) : null;
     }
 
     /** @return Subscription[] */
     private function all(array $where, int $limit = 100, int $offset = 0): array
     {
-        $rows = (new Query())
-            ->from(Tables::SUBSCRIPTIONS)
-            ->where($where)
-            ->orderBy(['dateCreated' => SORT_DESC, 'id' => SORT_DESC])
+        return Db::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)
+            ->orderByDesc('dateCreated')
+            ->orderByDesc('id')
             ->limit($limit)
             ->offset($offset)
+            ->get()
+            ->map(static fn (object $row) => new Subscription((array) $row))
             ->all();
-
-        return array_map(static fn(array $row) => new Subscription($row), $rows);
     }
 
     /** @return array<string,mixed> */

@@ -6,7 +6,6 @@ namespace JustinHoltWeb\SpareChange\Services;
 
 use CraftCms\Cms\Support\Str;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
-use craft\helpers\ArrayHelper;
 use JustinHoltWeb\SpareChange\Models\Fund;
 
 use function CraftCms\Cms\t;
@@ -73,12 +72,12 @@ class Funds
 
     public function getFundByUid(string $uid): ?Fund
     {
-        return ArrayHelper::firstWhere($this->getAllFunds(), 'uid', $uid);
+        return collect($this->getAllFunds())->firstWhere('uid', $uid);
     }
 
     public function getFundByHandle(string $handle): ?Fund
     {
-        return ArrayHelper::firstWhere($this->getAllFunds(), 'handle', $handle);
+        return collect($this->getAllFunds())->firstWhere('handle', $handle);
     }
 
     public function saveFund(Fund $fund, bool $runValidation = true): bool

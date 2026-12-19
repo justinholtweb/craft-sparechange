@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace JustinHoltWeb\SpareChange\Services;
 
 use CraftCms\Cms\Support\Facades\Elements;
-use craft\elements\User;
-use craft\helpers\ElementHelper;
+use CraftCms\Cms\Element\ElementHelper;
+use CraftCms\Cms\User\Elements\User;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Plugin;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
 use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use DateTimeZone;
@@ -14,6 +14,7 @@ use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
+use JustinHoltWeb\SpareChange\Support\Signing;
 
 use function CraftCms\Cms\site_url;
 /**
@@ -74,7 +75,7 @@ class Statements
 
         foreach (Donation::find()->donorId($donor->id)->testMode(false)->paymentStatus(DonationStatus::countingValues())->all() as $donation) {
             if ($donation->paidAt !== null) {
-                $years[(int)(clone $donation->paidAt)->setTimezone(new DateTimeZone(Craft::$app->getTimeZone()))->format('Y')] = true;
+                $years[(int)(clone $donation->paidAt)->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y')] = true;
             }
         }
 
@@ -94,12 +95,12 @@ class Statements
 
     public function accessKey(int $donorId, int $year): string
     {
-        return substr(hash_hmac('sha256', "statement:$donorId:$year", Craft::$app->getConfig()->getGeneral()->securityKey), 0, 32);
+        return Signing::sign("statement:$donorId:$year");
     }
 
     public function verifyAccess(int $donorId, int $year, mixed $key): bool
     {
-        return is_string($key) && $key !== '' && hash_equals($this->accessKey($donorId, $year), $key);
+        return Signing::verify("statement:$donorId:$year", $key);
     }
 
     /**
@@ -111,15 +112,16 @@ class Statements
     {
         [$from, $to] = $this->range($year);
 
-        $donorIds = (new Query())
-            ->select(['donorId'])
+        $donorIds = DB::table(Tables::DONATIONS)
             ->distinct()
-            ->from(Tables::DONATIONS)
-            ->where(['testMode' => false, 'paymentStatus' => DonationStatus::countingValues()])
-            ->andWhere(['not', ['donorId' => null]])
-            ->andWhere(['>=', 'paidAt', Db::date($from)])
-            ->andWhere(['<', 'paidAt', Db::date($to)])
-            ->column();
+            ->where('testMode', false)
+            ->whereIn('paymentStatus', DonationStatus::countingValues())
+            ->whereNotNull('donorId')
+            ->where('paidAt', '>=', Db::date($from))
+            ->where('paidAt', '<', Db::date($to))
+            ->pluck('donorId')
+            ->map(static fn ($id) => (int) $id)
+            ->all();
 
         $sent = 0;
 
@@ -159,7 +161,7 @@ class Statements
      */
     public function range(int $year): array
     {
-        $zone = new DateTimeZone(Craft::$app->getTimeZone());
+        $zone = new DateTimeZone(date_default_timezone_get());
         $from = (new DateTime("$year-01-01 00:00:00", $zone))->setTimezone(new DateTimeZone('UTC'));
         $to = (new DateTime(($year + 1) . '-01-01 00:00:00', $zone))->setTimezone(new DateTimeZone('UTC'));
 

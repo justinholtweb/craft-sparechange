@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use Illuminate\Support\Facades\Log;
+use CraftCms\Cms\Cms;
 use CraftCms\Cms\Support\Facades\Elements;
-use craft\elements\User;
+use CraftCms\Cms\User\Elements\User;
+use Illuminate\Support\Facades\Log;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Support\Random;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Enums\Frequency;
 use JustinHoltWeb\SpareChange\Enums\PaymentMode;
 use JustinHoltWeb\SpareChange\Enums\TributeType;
-use JustinHoltWeb\SpareChange\Events\StartDonationEvent;
+use JustinHoltWeb\SpareChange\Events\DonationStarting;
 use JustinHoltWeb\SpareChange\Gateways\GatewayInterface;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
@@ -46,15 +49,13 @@ class Donations
     // Constants
     // =========================================================================
 
-    /** @event StartDonationEvent Before a pending donation is created; cancel to refuse it. */
-    public const EVENT_BEFORE_START = 'beforeStart';
 
     // Public Methods
     // =========================================================================
 
     public static function newReference(): string
     {
-        return StringHelper::randomStringWithChars('abcdefghijkmnpqrstuvwxyz23456789', 16);
+        return Random::reference();
     }
 
     public function getDonationByReference(string $reference): ?Donation
@@ -258,8 +259,7 @@ class Donations
 
         $donation->ipHash = $ipHash;
 
-        $event = new StartDonationEvent(['donation' => $donation]);
-        $this->trigger(self::EVENT_BEFORE_START, $event);
+        event($event = new DonationStarting($donation));
 
         if (!$event->isValid) {
             return ['donation' => null, 'start' => null, 'errors' => ['form' => $event->error ?? t('This donation can’t be accepted.', category: 'spare-change')]];
@@ -308,14 +308,14 @@ class Donations
                 : $gateway->startPayment($donation, $context);
         } catch (\Throwable $e) {
             Log::error("Could not start a {$gateway->getHandle()} payment for {$donation->reference}: {$e->getMessage()}");
-            \craft\helpers\Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
+            Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
             $plugin->ledger->log((int)$donation->id, 'start.failed', DonationStatus::Pending->value, DonationStatus::Failed->value, 'system', null, null, null, $e->getMessage());
 
             return ['donation' => $donation, 'start' => null, 'errors' => ['gateway' => t('We couldn’t reach the payment provider. Please try again in a moment.', category: 'spare-change')]];
         }
 
         if ($start->paymentRef !== null) {
-            \craft\helpers\Db::update(Tables::DONATIONS, ['paymentRef' => $start->paymentRef], ['id' => $donation->id, 'paymentRef' => null]);
+            Db::update(Tables::DONATIONS, ['paymentRef' => $start->paymentRef], ['id' => $donation->id, 'paymentRef' => null]);
             $donation->paymentRef = $start->paymentRef;
         }
 
@@ -387,7 +387,7 @@ class Donations
     public function describe(Donation $donation): string
     {
         $settings = Plugin::getInstance()->getSettings();
-        $org = trim($settings->organizationName) !== '' ? trim($settings->organizationName) : Craft::$app->getSystemName();
+        $org = trim($settings->organizationName) !== '' ? trim($settings->organizationName) : Cms::systemName();
         $campaign = $donation->getCampaign();
 
         return $campaign !== null

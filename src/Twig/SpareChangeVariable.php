@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Twig;
 
+use CraftCms\Cms\Support\Query;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Queries\CampaignQuery;
 use JustinHoltWeb\SpareChange\Elements\Queries\DonationQuery;
@@ -35,10 +36,7 @@ class SpareChangeVariable
     /** Campaigns (live, top-level by default). */
     public function campaigns(array $criteria = []): CampaignQuery
     {
-        $query = Campaign::find()->topLevel();
-        Craft::configure($query, $criteria);
-
-        return $query;
+        return new CampaignQuery(['topLevel' => true] + $criteria);
     }
 
     /** One campaign by slug or id. */
@@ -46,16 +44,13 @@ class SpareChangeVariable
     {
         return is_int($slugOrId) || ctype_digit((string)$slugOrId)
             ? Campaign::find()->id((int)$slugOrId)->one()
-            : Campaign::find()->slug(\craft\helpers\Db::escapeParam((string)$slugOrId))->one();
+            : Campaign::find()->slug(Query::escapeParam((string) $slugOrId))->one();
     }
 
     /** Donations — a full element query, for templates that list gifts. */
     public function donations(array $criteria = []): DonationQuery
     {
-        $query = Donation::find();
-        Craft::configure($query, $criteria);
-
-        return $query;
+        return new DonationQuery($criteria);
     }
 
     /**

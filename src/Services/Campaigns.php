@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use CraftCms\Cms\Support\Str;
-use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\FieldLayout\FieldLayout;
+use CraftCms\Cms\ProjectConfig\Events\ConfigEvent;
+use CraftCms\Cms\Support\Facades\ElementCaches;
 use CraftCms\Cms\Support\Facades\Fields;
-use CraftCms\Cms\Support\Facades\Elements;
-use craft\db\Query;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\Support\Str;
+use Illuminate\Support\Facades\DB;
 use JustinHoltWeb\SpareChange\Database\Db;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -39,7 +42,7 @@ class Campaigns
 
     public function getCampaignBySlug(string $slug): ?Campaign
     {
-        return Campaign::find()->slug(Db::escapeParam($slug))->status(null)->one();
+        return Campaign::find()->slug(Query::escapeParam($slug))->status(null)->one();
     }
 
     /**
@@ -48,7 +51,7 @@ class Campaigns
      */
     public function recomputeTotals(int $campaignId): void
     {
-        $parentId = (new Query())->select(['parentId'])->from(Tables::CAMPAIGNS)->where(['id' => $campaignId])->scalar();
+        $parentId = DB::table(Tables::CAMPAIGNS)->where('id', $campaignId)->value('parentId');
 
         $this->recomputeOne($campaignId);
 
@@ -68,7 +71,7 @@ class Campaigns
             ->campaignId($this->familyIds((int)$campaign->id))
             ->paymentStatus(DonationStatus::countingValues())
             ->testMode(false)
-            ->orderBy(['sparechange_donations.paidAt' => SORT_DESC])
+            ->orderBy(Tables::DONATIONS.'.paidAt', 'desc')
             ->limit($limit)
             ->all();
     }
@@ -76,7 +79,7 @@ class Campaigns
     /** The campaign and its fundraiser pages. @return int[] */
     public function familyIds(int $campaignId): array
     {
-        $children = (new Query())->select(['id'])->from(Tables::CAMPAIGNS)->where(['parentId' => $campaignId])->column();
+        $children = DB::table(Tables::CAMPAIGNS)->where('parentId', $campaignId)->pluck('id')->all();
 
         return array_merge([$campaignId], array_map('intval', $children));
     }
@@ -84,25 +87,24 @@ class Campaigns
     // Field layout (project config)
     // -------------------------------------------------------------------------
 
-    public function handleChangedFieldLayout(\craft\events\ConfigEvent $event): void
+    public function handleChangedFieldLayout(ConfigEvent $event): void
     {
         $data = $event->newValue;
-        $fields = Craft::$app->getFields();
 
-        if (empty($data) || empty($config = reset($data))) {
-            $fields->deleteLayoutsByType(Campaign::class);
+        if (! is_array($data) || $data === [] || ! is_array($config = reset($data)) || $config === []) {
+            Fields::deleteLayoutsByType(Campaign::class);
 
             return;
         }
 
-        $layout = \craft\models\FieldLayout::createFromConfig($config);
-        $layout->id = $fields->getLayoutByType(Campaign::class)->id;
+        $layout = FieldLayout::createFromConfig($config);
+        $layout->id = Fields::getLayoutByType(Campaign::class)?->id;
         $layout->type = Campaign::class;
-        $layout->uid = key($data);
-        $fields->saveLayout($layout, false);
+        $layout->uid = (string) key($data);
+        Fields::saveLayout($layout, false);
     }
 
-    public function saveFieldLayout(\craft\models\FieldLayout $layout): bool
+    public function saveFieldLayout(FieldLayout $layout): bool
     {
         $layout->type = Campaign::class;
 
@@ -123,22 +125,16 @@ class Campaigns
         $ids = $this->familyIds($campaignId);
         $where = ['campaignId' => $ids, 'testMode' => false, 'paymentStatus' => DonationStatus::countingValues()];
 
-        $row = (new Query())
-            ->select([
-                'net' => Plugin::getInstance()->donors->netBaseExpression(),
-                'count' => 'COUNT(*)',
-                'donors' => 'COUNT(DISTINCT [[donorId]])',
-            ])
-            ->from(Tables::DONATIONS)
-            ->where($where)
-            ->one();
+        $row = Db::applyWhere(DB::table(Tables::DONATIONS), $where)
+            ->selectRaw(Plugin::getInstance()->donors->netBaseExpression().' as net, COUNT(*) as n, COUNT(DISTINCT '.Db::column('donorId').') as donors')
+            ->first();
 
         Db::update(Tables::CAMPAIGNS, [
-            'raisedAmount' => (int)($row['net'] ?? 0),
-            'donationCount' => (int)($row['count'] ?? 0),
-            'donorCount' => (int)($row['donors'] ?? 0),
-        ], ['id' => $campaignId], [], false);
+            'raisedAmount' => (int) ($row->net ?? 0),
+            'donationCount' => (int) ($row->n ?? 0),
+            'donorCount' => (int) ($row->donors ?? 0),
+        ], ['id' => $campaignId], false);
 
-        Elements::invalidateCachesForElementType(Campaign::class);
+        ElementCaches::invalidateForElementType(Campaign::class);
     }
 }

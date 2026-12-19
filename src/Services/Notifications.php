@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\I18N;
+use CraftCms\Cms\SystemMessage\Mailables\SystemMessageMailable;
+use CraftCms\Cms\SystemMessage\Models\SystemMessage;
+use DateTime;
 use Illuminate\Support\Facades\Log;
-use craft\helpers\Queue;
-use craft\models\SystemMessage;
+use Illuminate\Support\Facades\Mail;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Tables;
+use Throwable;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Gateways\Offline;
@@ -112,9 +119,10 @@ class Notifications
             && $donation->tributeSentAt === null
             && !$donation->isRenewal
         ) {
-            $rows = \craft\helpers\Db::update(\JustinHoltWeb\SpareChange\Database\Tables::DONATIONS, [
-                'tributeSentAt' => \craft\helpers\Db::date(new \DateTime()),
-            ], ['id' => $donation->id, 'tributeSentAt' => null], [], false);
+            // Claimed with a conditional update, so the card goes out once however often this runs.
+            $rows = Db::update(Tables::DONATIONS, [
+                'tributeSentAt' => Db::date(new DateTime),
+            ], ['id' => $donation->id, 'tributeSentAt' => null], false);
 
             if ($rows === 1) {
                 $this->send(self::TRIBUTE, $donation->tributeRecipientEmail, [
@@ -174,7 +182,7 @@ class Notifications
     public function send(string $key, string $to, array $variables, bool $queue = true): void
     {
         if ($queue && Plugin::getInstance()->getSettings()->queueEmails) {
-            Queue::push(new SendEmail(['key' => $key, 'to' => $to, 'variables' => $variables]));
+            SendEmail::dispatch($key, $to, $variables);
 
             return;
         }
@@ -186,9 +194,12 @@ class Notifications
     public function sendNow(string $key, string $to, array $variables): bool
     {
         try {
-            return Craft::$app->getMailer()->composeFromKey($key, $variables)->setTo($to)->send();
-        } catch (\Throwable $e) {
-            Log::error("Could not send $key to a donor: {$e->getMessage()}");
+            // A fresh mailable per recipient: `to()` appends, so a reused one would copy people in.
+            Mail::to($to)->sendNow(new SystemMessageMailable($key, $variables));
+
+            return true;
+        } catch (Throwable $e) {
+            Log::error("Spare Change could not send $key: {$e->getMessage()}");
 
             return false;
         }
@@ -215,7 +226,7 @@ class Notifications
             'isRecurring' => $donation->getFrequency()->isRecurring(),
             'receiptNumber' => (string)$donation->receiptNumber,
             'receiptUrl' => (string)$donation->getReceiptUrl(),
-            'date' => Craft::$app->getFormatter()->asDate($donation->paidAt ?? $donation->dateCreated ?? new \DateTime(), 'long'),
+            'date' => I18N::getFormatter()->asDate($donation->paidAt ?? $donation->dateCreated ?? new DateTime, 'long'),
             'campaign' => (string)$donation->getCampaign()?->title,
             'fund' => $donation->getFundName(),
             'tribute' => $donation->getTributeLabel(),
@@ -233,7 +244,7 @@ class Notifications
         $settings = Plugin::getInstance()->getSettings();
 
         return [
-            'name' => trim($settings->organizationName) !== '' ? trim($settings->organizationName) : Craft::$app->getSystemName(),
+            'name' => trim($settings->organizationName) !== '' ? trim($settings->organizationName) : Cms::systemName(),
             'address' => $settings->organizationAddress,
             'taxId' => $settings->organizationTaxId,
             'footer' => $settings->receiptFooter,
