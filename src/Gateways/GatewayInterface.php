@@ -9,6 +9,7 @@ use JustinHoltWeb\SpareChange\Models\GatewayEvent;
 use JustinHoltWeb\SpareChange\Models\PaymentContext;
 use JustinHoltWeb\SpareChange\Models\PaymentStart;
 use JustinHoltWeb\SpareChange\Models\Subscription;
+use JustinHoltWeb\SpareChange\Services\Gateways;
 
 /**
  * A way to take money.
@@ -18,9 +19,10 @@ use JustinHoltWeb\SpareChange\Models\Subscription;
  * ledger decides what they mean. Every method that reports a payment state returns events built
  * only from a verified webhook or from the response to an authenticated API call this server made.
  *
- * Register more with {@see \JustinHoltWeb\SpareChange\Services\Gateways::EVENT_REGISTER_GATEWAY_TYPES}.
+ * Register more with {@see Gateways::EVENT_REGISTER_GATEWAY_TYPES}.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 interface GatewayInterface
@@ -66,7 +68,7 @@ interface GatewayInterface
      * Never trusts the query string for anything but *which* object to look up, and checks that
      * the object belongs to this donation before returning a fact about it.
      *
-     * @param array<string,mixed> $query
+     * @param  array<string,mixed>  $query
      * @return GatewayEvent[]
      */
     public function completeReturn(Donation $donation, array $query): array;
@@ -74,8 +76,9 @@ interface GatewayInterface
     /**
      * Proves a webhook came from the gateway, on the raw body, before anything is decoded.
      *
-     * @param array<string,string> $headers Lower-cased names.
+     * @param  array<string,string>  $headers  Lower-cased names.
      * @return array{payload:array<string,mixed>,testMode:bool}
+     *
      * @throws WebhookVerificationException
      */
     public function verifyWebhook(string $body, array $headers): array;

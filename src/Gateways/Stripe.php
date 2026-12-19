@@ -34,6 +34,7 @@ use function CraftCms\Cms\t;
  * so a retried start can't open two PaymentIntents for one gift.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Stripe extends BaseGateway
@@ -47,6 +48,7 @@ class Stripe extends BaseGateway
     public const API_VERSION = '2024-06-20';
 
     public const META_DONATION = 'sparechange_donation';
+
     public const META_SUBSCRIPTION = 'sparechange_subscription';
 
     // Public Methods
@@ -110,7 +112,7 @@ class Stripe extends BaseGateway
 
     public function startPayment(Donation $donation, PaymentContext $context): PaymentStart
     {
-        $metadata = [self::META_DONATION => (string)$donation->reference];
+        $metadata = [self::META_DONATION => (string) $donation->reference];
         $currency = strtolower($donation->currency);
 
         if ($this->usesCheckout()) {
@@ -131,7 +133,7 @@ class Stripe extends BaseGateway
                 'payment_intent_data' => ['metadata' => $metadata, 'description' => $context->description],
                 'success_url' => $this->withSessionPlaceholder($context->returnUrl),
                 'cancel_url' => $context->cancelUrl,
-            ], $context->testMode, $donation->reference . ':checkout');
+            ], $context->testMode, $donation->reference.':checkout');
 
             return new PaymentStart(redirectUrl: $session['url'] ?? null, paymentRef: $session['id'] ?? null);
         }
@@ -143,7 +145,7 @@ class Stripe extends BaseGateway
             'description' => $context->description,
             'receipt_email' => $donation->email,
             'metadata' => $metadata,
-        ], $context->testMode, $donation->reference . ':intent');
+        ], $context->testMode, $donation->reference.':intent');
 
         return new PaymentStart(
             clientSecret: $intent['client_secret'] ?? null,
@@ -155,7 +157,7 @@ class Stripe extends BaseGateway
     public function startSubscription(Donation $donation, Subscription $subscription, PaymentContext $context): PaymentStart
     {
         [$interval, $count] = $subscription->getFrequency()->interval();
-        $metadata = [self::META_DONATION => (string)$donation->reference, self::META_SUBSCRIPTION => $subscription->reference];
+        $metadata = [self::META_DONATION => (string) $donation->reference, self::META_SUBSCRIPTION => $subscription->reference];
         $currency = strtolower($subscription->currency);
 
         if ($this->usesCheckout()) {
@@ -176,16 +178,16 @@ class Stripe extends BaseGateway
                 'subscription_data' => ['metadata' => $metadata, 'description' => $context->description],
                 'success_url' => $this->withSessionPlaceholder($context->returnUrl),
                 'cancel_url' => $context->cancelUrl,
-            ], $context->testMode, $subscription->reference . ':checkout');
+            ], $context->testMode, $subscription->reference.':checkout');
 
             return new PaymentStart(redirectUrl: $session['url'] ?? null, paymentRef: $session['id'] ?? null);
         }
 
         $customer = $this->post('customers', [
             'email' => $donation->email,
-            'name' => trim($donation->firstName . ' ' . $donation->lastName),
+            'name' => trim($donation->firstName.' '.$donation->lastName),
             'metadata' => $metadata,
-        ], $context->testMode, $subscription->reference . ':customer');
+        ], $context->testMode, $subscription->reference.':customer');
 
         $stripeSubscription = $this->post('subscriptions', [
             'customer' => $customer['id'] ?? '',
@@ -202,7 +204,7 @@ class Stripe extends BaseGateway
             'description' => $context->description,
             'metadata' => $metadata,
             'expand' => ['latest_invoice.payment_intent'],
-        ], $context->testMode, $subscription->reference . ':subscription');
+        ], $context->testMode, $subscription->reference.':subscription');
 
         return new PaymentStart(
             clientSecret: $stripeSubscription['latest_invoice']['payment_intent']['client_secret'] ?? null,
@@ -221,13 +223,13 @@ class Stripe extends BaseGateway
         // Only ever look up the object this donation was started with; a query string naming any
         // other session or intent proves nothing about *this* gift.
         if (is_string($sessionId) && $sessionId !== '' && $sessionId === $donation->paymentRef) {
-            $session = $this->get('checkout/sessions/' . rawurlencode($sessionId), $donation->testMode);
+            $session = $this->get('checkout/sessions/'.rawurlencode($sessionId), $donation->testMode);
 
             return $this->belongsTo($session, $donation) ? $this->fromCheckoutSession($session, $donation->testMode, GatewayEvent::SOURCE_API) : [];
         }
 
         if (is_string($intentId) && $intentId !== '' && $intentId === $donation->paymentRef && $donation->subscriptionId === null) {
-            $intent = $this->get('payment_intents/' . rawurlencode($intentId), $donation->testMode);
+            $intent = $this->get('payment_intents/'.rawurlencode($intentId), $donation->testMode);
 
             return $this->belongsTo($intent, $donation) ? $this->fromPaymentIntent($intent, $donation->testMode, GatewayEvent::SOURCE_API) : [];
         }
@@ -265,13 +267,13 @@ class Stripe extends BaseGateway
             throw new \RuntimeException('This donation has no Stripe PaymentIntent to refund.');
         }
 
-        $params = ['payment_intent' => $intent, 'metadata' => [self::META_DONATION => (string)$donation->reference]];
+        $params = ['payment_intent' => $intent, 'metadata' => [self::META_DONATION => (string) $donation->reference]];
 
         if ($amount !== null) {
             $params['amount'] = $amount;
         }
 
-        $refund = $this->post('refunds', $params, $donation->testMode, $donation->reference . ':refund:' . ($amount ?? 'all') . ':' . $donation->refundedAmount);
+        $refund = $this->post('refunds', $params, $donation->testMode, $donation->reference.':refund:'.($amount ?? 'all').':'.$donation->refundedAmount);
 
         if (($refund['status'] ?? '') === 'failed' || ($refund['status'] ?? '') === 'canceled') {
             throw new \RuntimeException('Stripe refused the refund.');
@@ -284,8 +286,8 @@ class Stripe extends BaseGateway
             'donationReference' => $donation->reference,
             'paymentRef' => $intent,
             'transactionRef' => $donation->transactionRef,
-            'amount' => $donation->refundedAmount + (int)($refund['amount'] ?? 0),
-            'currency' => strtoupper((string)($refund['currency'] ?? $donation->currency)),
+            'amount' => $donation->refundedAmount + (int) ($refund['amount'] ?? 0),
+            'currency' => strtoupper((string) ($refund['currency'] ?? $donation->currency)),
         ])];
     }
 
@@ -295,7 +297,7 @@ class Stripe extends BaseGateway
             throw new \RuntimeException('This recurring gift has no Stripe subscription.');
         }
 
-        $result = $this->request('DELETE', 'subscriptions/' . rawurlencode($subscription->gatewaySubscriptionRef), [], $subscription->testMode);
+        $result = $this->request('DELETE', 'subscriptions/'.rawurlencode($subscription->gatewaySubscriptionRef), [], $subscription->testMode);
 
         return $this->fromSubscription($result, $subscription->testMode, GatewayEvent::SOURCE_API);
     }
@@ -326,12 +328,13 @@ class Stripe extends BaseGateway
                 StripeSignature::verify($body, $header, $secret, $this->settings()->stripeWebhookTolerance);
             } catch (WebhookVerificationException $e) {
                 $last = $e;
+
                 continue;
             }
 
             $payload = json_decode($body, true);
 
-            if (!is_array($payload) || !isset($payload['id'], $payload['type'])) {
+            if (! is_array($payload) || ! isset($payload['id'], $payload['type'])) {
                 throw new WebhookVerificationException('Signed, but not a Stripe event.');
             }
 
@@ -339,7 +342,7 @@ class Stripe extends BaseGateway
             // a misconfigured endpoint at best.
             $testMode = $mode === 'test';
 
-            if (array_key_exists('livemode', $payload) && (bool)$payload['livemode'] === $testMode) {
+            if (array_key_exists('livemode', $payload) && (bool) $payload['livemode'] === $testMode) {
                 throw new WebhookVerificationException('Event mode does not match the secret that signed it.');
             }
 
@@ -356,27 +359,27 @@ class Stripe extends BaseGateway
 
     public function getWebhookEventType(array $payload): string
     {
-        return (string)($payload['type'] ?? '');
+        return (string) ($payload['type'] ?? '');
     }
 
     public function normalizeWebhook(array $payload, bool $testMode): array
     {
         $object = $payload['data']['object'] ?? null;
 
-        if (!is_array($object)) {
+        if (! is_array($object)) {
             return [];
         }
 
-        $events = match ((string)($payload['type'] ?? '')) {
+        $events = match ((string) ($payload['type'] ?? '')) {
             'checkout.session.completed',
             'checkout.session.async_payment_succeeded',
-            'checkout.session.async_payment_failed' => $this->fromCheckoutSession($object, $testMode, GatewayEvent::SOURCE_WEBHOOK, (string)$payload['type']),
+            'checkout.session.async_payment_failed' => $this->fromCheckoutSession($object, $testMode, GatewayEvent::SOURCE_WEBHOOK, (string) $payload['type']),
             'payment_intent.succeeded',
             'payment_intent.processing',
             'payment_intent.payment_failed' => $this->fromPaymentIntent($object, $testMode, GatewayEvent::SOURCE_WEBHOOK),
             'charge.refunded' => $this->fromCharge($object, $testMode),
             'charge.dispute.created',
-            'charge.dispute.closed' => $this->fromDispute($object, $testMode, (string)$payload['type']),
+            'charge.dispute.closed' => $this->fromDispute($object, $testMode, (string) $payload['type']),
             'invoice.paid',
             'invoice.payment_succeeded' => $this->fromInvoice($object, $testMode, true),
             'invoice.payment_failed' => $this->fromInvoice($object, $testMode, false),
@@ -405,7 +408,7 @@ class Stripe extends BaseGateway
      */
     public function fromCheckoutSession(array $session, bool $testMode, string $source, string $type = 'checkout.session.completed'): array
     {
-        $metadata = (array)($session['metadata'] ?? []);
+        $metadata = (array) ($session['metadata'] ?? []);
         $base = [
             'source' => $source,
             'donationReference' => $metadata[self::META_DONATION] ?? ($session['client_reference_id'] ?? null),
@@ -427,15 +430,15 @@ class Stripe extends BaseGateway
         $props = $base + [
             'paymentRef' => $session['id'] ?? null,
             'transactionRef' => is_string($intent) ? $intent : null,
-            'amount' => isset($session['amount_total']) ? (int)$session['amount_total'] : null,
-            'currency' => isset($session['currency']) ? strtoupper((string)$session['currency']) : null,
+            'amount' => isset($session['amount_total']) ? (int) $session['amount_total'] : null,
+            'currency' => isset($session['currency']) ? strtoupper((string) $session['currency']) : null,
         ];
 
         if ($type === 'checkout.session.async_payment_failed') {
             return [$this->event(EventType::PaymentFailed, $testMode, $props + ['message' => 'The payment did not clear.'])];
         }
 
-        return match ((string)($session['payment_status'] ?? '')) {
+        return match ((string) ($session['payment_status'] ?? '')) {
             'paid', 'no_payment_required' => [$this->event(EventType::PaymentSucceeded, $testMode, $props)],
             'unpaid' => ($session['status'] ?? '') === 'complete' ? [$this->event(EventType::PaymentProcessing, $testMode, $props)] : [],
             default => [],
@@ -447,11 +450,11 @@ class Stripe extends BaseGateway
      */
     public function fromPaymentIntent(array $intent, bool $testMode, string $source): array
     {
-        $metadata = (array)($intent['metadata'] ?? []);
+        $metadata = (array) ($intent['metadata'] ?? []);
 
         // Intents Stripe made for subscription invoices carry none of our metadata; their money
         // is reported by invoice.paid, which does.
-        if (!isset($metadata[self::META_DONATION])) {
+        if (! isset($metadata[self::META_DONATION])) {
             return [];
         }
 
@@ -460,17 +463,17 @@ class Stripe extends BaseGateway
             'donationReference' => $metadata[self::META_DONATION],
             'paymentRef' => $intent['id'] ?? null,
             'transactionRef' => $intent['id'] ?? null,
-            'currency' => isset($intent['currency']) ? strtoupper((string)$intent['currency']) : null,
+            'currency' => isset($intent['currency']) ? strtoupper((string) $intent['currency']) : null,
             'customerRef' => is_string($intent['customer'] ?? null) ? $intent['customer'] : null,
         ];
 
-        return match ((string)($intent['status'] ?? '')) {
-            'succeeded' => [$this->event(EventType::PaymentSucceeded, $testMode, $props + ['amount' => (int)($intent['amount_received'] ?? $intent['amount'] ?? 0)])],
-            'processing' => [$this->event(EventType::PaymentProcessing, $testMode, $props + ['amount' => (int)($intent['amount'] ?? 0)])],
+        return match ((string) ($intent['status'] ?? '')) {
+            'succeeded' => [$this->event(EventType::PaymentSucceeded, $testMode, $props + ['amount' => (int) ($intent['amount_received'] ?? $intent['amount'] ?? 0)])],
+            'processing' => [$this->event(EventType::PaymentProcessing, $testMode, $props + ['amount' => (int) ($intent['amount'] ?? 0)])],
             'requires_payment_method', 'canceled' => isset($intent['last_payment_error']) || ($intent['status'] ?? '') === 'canceled'
                 ? [$this->event(EventType::PaymentFailed, $testMode, $props + [
-                    'amount' => (int)($intent['amount'] ?? 0),
-                    'message' => (string)($intent['last_payment_error']['message'] ?? $intent['cancellation_reason'] ?? 'The payment failed.'),
+                    'amount' => (int) ($intent['amount'] ?? 0),
+                    'message' => (string) ($intent['last_payment_error']['message'] ?? $intent['cancellation_reason'] ?? 'The payment failed.'),
                 ])]
                 : [],
             default => [],
@@ -483,15 +486,15 @@ class Stripe extends BaseGateway
     public function fromCharge(array $charge, bool $testMode): array
     {
         $intent = is_array($charge['payment_intent'] ?? null) ? ($charge['payment_intent']['id'] ?? null) : ($charge['payment_intent'] ?? null);
-        $metadata = (array)($charge['metadata'] ?? []);
+        $metadata = (array) ($charge['metadata'] ?? []);
 
         return [$this->event(EventType::Refunded, $testMode, [
             'donationReference' => $metadata[self::META_DONATION] ?? null,
             'paymentRef' => is_string($intent) ? $intent : null,
             'transactionRef' => is_string($intent) ? $intent : null,
             // Cumulative, so a second delivery or an out-of-order one can't over-refund.
-            'amount' => (int)($charge['amount_refunded'] ?? 0),
-            'currency' => isset($charge['currency']) ? strtoupper((string)$charge['currency']) : null,
+            'amount' => (int) ($charge['amount_refunded'] ?? 0),
+            'currency' => isset($charge['currency']) ? strtoupper((string) $charge['currency']) : null,
         ])];
     }
 
@@ -504,9 +507,9 @@ class Stripe extends BaseGateway
         $props = [
             'paymentRef' => is_string($intent) ? $intent : null,
             'transactionRef' => is_string($intent) ? $intent : null,
-            'amount' => (int)($dispute['amount'] ?? 0),
-            'currency' => isset($dispute['currency']) ? strtoupper((string)$dispute['currency']) : null,
-            'message' => (string)($dispute['reason'] ?? ''),
+            'amount' => (int) ($dispute['amount'] ?? 0),
+            'currency' => isset($dispute['currency']) ? strtoupper((string) $dispute['currency']) : null,
+            'message' => (string) ($dispute['reason'] ?? ''),
         ];
 
         if ($type === 'charge.dispute.created') {
@@ -514,7 +517,7 @@ class Stripe extends BaseGateway
         }
 
         // Closed: "won" restores the gift, "lost" means the money went back.
-        return [$this->event(EventType::DisputeClosed, $testMode, $props + ['message' => (string)($dispute['status'] ?? '')])];
+        return [$this->event(EventType::DisputeClosed, $testMode, $props + ['message' => (string) ($dispute['status'] ?? '')])];
     }
 
     /**
@@ -526,11 +529,11 @@ class Stripe extends BaseGateway
         $subscriptionId = $details['subscription'] ?? ($invoice['subscription'] ?? null);
         $subscriptionId = is_array($subscriptionId) ? ($subscriptionId['id'] ?? null) : $subscriptionId;
 
-        if (!is_string($subscriptionId) || $subscriptionId === '') {
+        if (! is_string($subscriptionId) || $subscriptionId === '') {
             return [];
         }
 
-        $metadata = (array)($details['metadata'] ?? []);
+        $metadata = (array) ($details['metadata'] ?? []);
         $intent = is_array($invoice['payment_intent'] ?? null) ? ($invoice['payment_intent']['id'] ?? null) : ($invoice['payment_intent'] ?? null);
         $line = $invoice['lines']['data'][0] ?? [];
         $props = [
@@ -541,23 +544,23 @@ class Stripe extends BaseGateway
             'transactionRef' => $invoice['id'] ?? null,
             'customerRef' => is_string($invoice['customer'] ?? null) ? $invoice['customer'] : null,
             'email' => $invoice['customer_email'] ?? null,
-            'currency' => isset($invoice['currency']) ? strtoupper((string)$invoice['currency']) : null,
+            'currency' => isset($invoice['currency']) ? strtoupper((string) $invoice['currency']) : null,
             'isFirstPayment' => isset($invoice['billing_reason']) ? $invoice['billing_reason'] === 'subscription_create' : null,
             'nextPaymentAt' => self::date($line['period']['end'] ?? null),
         ];
 
-        if (!$paid) {
+        if (! $paid) {
             return [$this->event(EventType::SubscriptionPaymentFailed, $testMode, $props + [
-                'amount' => (int)($invoice['amount_due'] ?? 0),
+                'amount' => (int) ($invoice['amount_due'] ?? 0),
                 'message' => 'A recurring payment failed.',
             ])];
         }
 
-        if ((int)($invoice['amount_paid'] ?? 0) <= 0) {
+        if ((int) ($invoice['amount_paid'] ?? 0) <= 0) {
             return [];
         }
 
-        return [$this->event(EventType::SubscriptionPayment, $testMode, $props + ['amount' => (int)$invoice['amount_paid']])];
+        return [$this->event(EventType::SubscriptionPayment, $testMode, $props + ['amount' => (int) $invoice['amount_paid']])];
     }
 
     /**
@@ -565,11 +568,11 @@ class Stripe extends BaseGateway
      */
     public function fromSubscription(array $subscription, bool $testMode, string $source): array
     {
-        if (!isset($subscription['id'])) {
+        if (! isset($subscription['id'])) {
             return [];
         }
 
-        $status = match ((string)($subscription['status'] ?? '')) {
+        $status = match ((string) ($subscription['status'] ?? '')) {
             'active', 'trialing' => 'active',
             'past_due', 'unpaid' => 'pastDue',
             'paused' => 'paused',
@@ -587,11 +590,11 @@ class Stripe extends BaseGateway
             return [];
         }
 
-        $metadata = (array)($subscription['metadata'] ?? []);
+        $metadata = (array) ($subscription['metadata'] ?? []);
 
         return [$this->event(EventType::SubscriptionStatus, $testMode, [
             'source' => $source,
-            'subscriptionRef' => (string)$subscription['id'],
+            'subscriptionRef' => (string) $subscription['id'],
             'subscriptionStatus' => $status,
             'donationReference' => $metadata[self::META_DONATION] ?? null,
             'subscriptionReference' => $metadata[self::META_SUBSCRIPTION] ?? null,
@@ -616,7 +619,7 @@ class Stripe extends BaseGateway
     /** Stripe substitutes `{CHECKOUT_SESSION_ID}` into the success URL itself. */
     private function withSessionPlaceholder(string $url): string
     {
-        return $url . (str_contains($url, '?') ? '&' : '?') . 'session_id={CHECKOUT_SESSION_ID}';
+        return $url.(str_contains($url, '?') ? '&' : '?').'session_id={CHECKOUT_SESSION_ID}';
     }
 
     /** Whether a Stripe object's metadata names this donation. */
@@ -630,7 +633,7 @@ class Stripe extends BaseGateway
     /** The product recurring prices hang off, created once per mode. */
     private function productId(bool $testMode): string
     {
-        $key = 'product:' . ($testMode ? 'test' : 'live');
+        $key = 'product:'.($testMode ? 'test' : 'live');
         $cached = $this->cacheGet($key);
 
         if ($cached !== null) {
@@ -640,9 +643,9 @@ class Stripe extends BaseGateway
         $product = $this->post('products', [
             'name' => t('Recurring donation', category: 'spare-change'),
             'metadata' => ['sparechange' => '1'],
-        ], $testMode, 'sparechange-product-' . ($testMode ? 'test' : 'live'));
+        ], $testMode, 'sparechange-product-'.($testMode ? 'test' : 'live'));
 
-        $id = (string)($product['id'] ?? '');
+        $id = (string) ($product['id'] ?? '');
 
         if ($id === '') {
             throw new GatewayHttpException('Stripe did not return a product.');
@@ -671,16 +674,16 @@ class Stripe extends BaseGateway
         $secret = $this->secretKey($testMode);
 
         if ($secret === '') {
-            throw new GatewayHttpException('Stripe is not configured for ' . ($testMode ? 'test' : 'live') . ' mode.');
+            throw new GatewayHttpException('Stripe is not configured for '.($testMode ? 'test' : 'live').' mode.');
         }
 
         $headers = [
-            'Authorization' => 'Bearer ' . $secret,
+            'Authorization' => 'Bearer '.$secret,
             'Stripe-Version' => self::API_VERSION,
         ];
 
         if ($idempotencyKey !== null) {
-            $headers['Idempotency-Key'] = 'sparechange-' . $idempotencyKey;
+            $headers['Idempotency-Key'] = 'sparechange-'.$idempotencyKey;
         }
 
         $options = ['headers' => $headers];
@@ -689,7 +692,7 @@ class Stripe extends BaseGateway
             $options['form'] = $params;
         }
 
-        $response = $this->transport()->request($method, self::API . $path, $options);
+        $response = $this->transport()->request($method, self::API.$path, $options);
 
         return $this->decode($response);
     }
@@ -699,9 +702,9 @@ class Stripe extends BaseGateway
     {
         $data = $response->json();
 
-        if (!$response->isOk()) {
+        if (! $response->isOk()) {
             // Stripe's message is meant for developers and never contains the key.
-            throw new GatewayHttpException('Stripe: ' . (string)($data['error']['message'] ?? 'HTTP ' . $response->status), $response);
+            throw new GatewayHttpException('Stripe: '.(string) ($data['error']['message'] ?? 'HTTP '.$response->status), $response);
         }
 
         return $data;

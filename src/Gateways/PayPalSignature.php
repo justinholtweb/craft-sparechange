@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways;
 
+use Composer\CaBundle\CaBundle;
+
 /**
  * PayPal's webhook signature scheme, verified offline.
  *
@@ -24,6 +26,7 @@ namespace JustinHoltWeb\SpareChange\Gateways;
  * offline fallback.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class PayPalSignature
@@ -36,7 +39,7 @@ class PayPalSignature
 
     public static function message(string $transmissionId, string $transmissionTime, string $webhookId, string $body): string
     {
-        return $transmissionId . '|' . $transmissionTime . '|' . $webhookId . '|' . sprintf('%u', crc32($body));
+        return $transmissionId.'|'.$transmissionTime.'|'.$webhookId.'|'.sprintf('%u', crc32($body));
     }
 
     /** Whether a certificate URL is one we are prepared to fetch. */
@@ -47,8 +50,8 @@ class PayPalSignature
         return is_array($parts)
             && ($parts['scheme'] ?? '') === 'https'
             && in_array(strtolower($parts['host'] ?? ''), self::CERT_HOSTS, true)
-            && !isset($parts['user'], $parts['pass'])
-            && !isset($parts['port']);
+            && ! isset($parts['user'], $parts['pass'])
+            && ! isset($parts['port']);
     }
 
     /**
@@ -92,12 +95,13 @@ class PayPalSignature
      * The certificate must chain to a trusted root. Intermediates shipped in the same PEM help
      * build the chain but are never trusted themselves.
      *
-     * @param string[] $intermediates
+     * @param  string[]  $intermediates
+     *
      * @throws WebhookVerificationException
      */
     public static function assertChain(\OpenSSLCertificate $cert, array $intermediates, ?string $caFile): void
     {
-        if ($caFile === null || !is_file($caFile)) {
+        if ($caFile === null || ! is_file($caFile)) {
             throw new WebhookVerificationException('No CA bundle to verify the PayPal certificate against.', 503);
         }
 
@@ -105,7 +109,7 @@ class PayPalSignature
 
         if ($intermediates !== []) {
             $untrusted = tempnam(sys_get_temp_dir(), 'scpp');
-            file_put_contents((string)$untrusted, implode("\n", $intermediates));
+            file_put_contents((string) $untrusted, implode("\n", $intermediates));
         }
 
         try {
@@ -126,8 +130,8 @@ class PayPalSignature
     /** The system CA bundle (Composer's CaBundle when present, else OpenSSL's default). */
     public static function systemCaFile(): ?string
     {
-        if (class_exists(\Composer\CaBundle\CaBundle::class)) {
-            return \Composer\CaBundle\CaBundle::getSystemCaRootBundlePath();
+        if (class_exists(CaBundle::class)) {
+            return CaBundle::getSystemCaRootBundlePath();
         }
 
         $file = openssl_get_cert_locations()['default_cert_file'] ?? null;

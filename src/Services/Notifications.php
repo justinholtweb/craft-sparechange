@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Database\Tables;
-use Throwable;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Gateways\Offline;
@@ -21,10 +20,11 @@ use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Jobs\SendEmail;
 use JustinHoltWeb\SpareChange\Models\Edition;
 use JustinHoltWeb\SpareChange\Plugin;
-
-use function CraftCms\Cms\t;
+use Throwable;
 
 use function CraftCms\Cms\cp_url;
+use function CraftCms\Cms\t;
+
 /**
  * Donation email, as Craft system messages (Utilities → System Messages) so every letter can be
  * reworded without touching a template file.
@@ -34,6 +34,7 @@ use function CraftCms\Cms\cp_url;
  * trip through the queue.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Notifications
@@ -42,10 +43,15 @@ class Notifications
     // =========================================================================
 
     public const RECEIPT = 'spare_change_receipt';
+
     public const PLEDGE = 'spare_change_pledge';
+
     public const ADMIN = 'spare_change_admin_notice';
+
     public const TRIBUTE = 'spare_change_tribute';
+
     public const PORTAL_LINK = 'spare_change_portal_link';
+
     public const STATEMENT = 'spare_change_statement';
 
     // Static Methods
@@ -117,7 +123,7 @@ class Notifications
             && $settings->sendTributeCards
             && $donation->tributeRecipientEmail
             && $donation->tributeSentAt === null
-            && !$donation->isRenewal
+            && ! $donation->isRenewal
         ) {
             // Claimed with a conditional update, so the card goes out once however often this runs.
             $rows = Sql::update(Tables::DONATIONS, [
@@ -129,8 +135,8 @@ class Notifications
                     'organization' => $this->organization(),
                     'tribute' => [
                         'label' => $donation->getTributeLabel(),
-                        'recipientName' => (string)$donation->tributeRecipientName,
-                        'message' => (string)$donation->tributeMessage,
+                        'recipientName' => (string) $donation->tributeRecipientName,
+                        'message' => (string) $donation->tributeMessage,
                         'from' => $donation->isAnonymous ? t('Someone', category: 'spare-change') : $donation->getDonorName(),
                     ],
                 ]);
@@ -141,7 +147,7 @@ class Notifications
     /** Instructions for an offline pledge. */
     public function pledgeReceived(Donation $donation): void
     {
-        if (!Plugin::getInstance()->getSettings()->sendReceipts || !$donation->email) {
+        if (! Plugin::getInstance()->getSettings()->sendReceipts || ! $donation->email) {
             return;
         }
 
@@ -163,7 +169,7 @@ class Notifications
     {
         if ($donor->email) {
             $this->send(self::STATEMENT, $donor->email, [
-                'donor' => ['firstName' => (string)$donor->firstName, 'name' => $donor->getName()],
+                'donor' => ['firstName' => (string) $donor->firstName, 'name' => $donor->getName()],
                 'year' => $year,
                 'total' => $total,
                 'count' => $count,
@@ -177,7 +183,7 @@ class Notifications
      * Queues the message, or sends it now when the settings say so (or `$queue` is false — a
      * sign-in link the donor is waiting for).
      *
-     * @param array<string,mixed> $variables
+     * @param  array<string,mixed>  $variables
      */
     public function send(string $key, string $to, array $variables, bool $queue = true): void
     {
@@ -215,8 +221,8 @@ class Notifications
         $gateway = Plugin::getInstance()->gateways->getGatewayByHandle($donation->gateway);
 
         return [
-            'reference' => (string)$donation->reference,
-            'firstName' => (string)$donation->firstName,
+            'reference' => (string) $donation->reference,
+            'firstName' => (string) $donation->firstName,
             'donorName' => $donation->getDonorName(),
             'amount' => $donation->getAmountFormatted(),
             'fee' => $donation->feeAmount > 0 ? $donation->getFeeFormatted() : '',
@@ -224,16 +230,16 @@ class Notifications
             'currency' => $donation->currency,
             'frequency' => $donation->getFrequencyLabel(),
             'isRecurring' => $donation->getFrequency()->isRecurring(),
-            'receiptNumber' => (string)$donation->receiptNumber,
-            'receiptUrl' => (string)$donation->getReceiptUrl(),
+            'receiptNumber' => (string) $donation->receiptNumber,
+            'receiptUrl' => (string) $donation->getReceiptUrl(),
             'date' => I18N::getFormatter()->asDate($donation->paidAt ?? $donation->dateCreated ?? new DateTime, 'long'),
-            'campaign' => (string)$donation->getCampaign()?->title,
+            'campaign' => (string) $donation->getCampaign()?->title,
             'fund' => $donation->getFundName(),
             'tribute' => $donation->getTributeLabel(),
-            'comment' => (string)$donation->comment,
+            'comment' => (string) $donation->comment,
             'gateway' => $donation->getGatewayName(),
             'instructions' => $gateway instanceof Offline ? $gateway->getInstructions() : '',
-            'cpUrl' => (string)cp_url('spare-change/donations/' . $donation->id),
+            'cpUrl' => (string) cp_url('spare-change/donations/'.$donation->id),
             'test' => $donation->testMode,
         ];
     }

@@ -13,6 +13,7 @@ namespace JustinHoltWeb\SpareChange\Gateways;
  * be within the tolerance so a captured delivery can't be replayed later.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class StripeSignature
@@ -20,7 +21,7 @@ class StripeSignature
     /** Builds a header, for the test suite's fixtures. */
     public static function sign(string $body, string $secret, int $timestamp): string
     {
-        return 't=' . $timestamp . ',v1=' . hash_hmac('sha256', $timestamp . '.' . $body, $secret);
+        return 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
     }
 
     /**
@@ -43,7 +44,7 @@ class StripeSignature
             }
 
             if ($pair[0] === 't' && ctype_digit($pair[1])) {
-                $timestamp = (int)$pair[1];
+                $timestamp = (int) $pair[1];
             } elseif ($pair[0] === 'v1') {
                 $signatures[] = $pair[1];
             }
@@ -53,7 +54,7 @@ class StripeSignature
             throw new WebhookVerificationException('Malformed Stripe-Signature header.');
         }
 
-        $expected = hash_hmac('sha256', $timestamp . '.' . $body, $secret);
+        $expected = hash_hmac('sha256', $timestamp.'.'.$body, $secret);
         $match = false;
 
         foreach ($signatures as $signature) {
@@ -61,7 +62,7 @@ class StripeSignature
             $match = hash_equals($expected, $signature) || $match;
         }
 
-        if (!$match) {
+        if (! $match) {
             throw new WebhookVerificationException('Signature does not match.');
         }
 

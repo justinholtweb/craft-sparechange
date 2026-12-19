@@ -10,10 +10,10 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Database\Sql;
-use Throwable;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Gateways\WebhookVerificationException;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use Throwable;
 
 /**
  * The webhook ledger: verify, record once, process once.
@@ -31,6 +31,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * after the ledger has it means a crash can never be acknowledged as success.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Webhooks
@@ -39,9 +40,13 @@ class Webhooks
     // =========================================================================
 
     public const STATUS_RECEIVED = 'received';
+
     public const STATUS_PROCESSING = 'processing';
+
     public const STATUS_PROCESSED = 'processed';
+
     public const STATUS_IGNORED = 'ignored';
+
     public const STATUS_FAILED = 'failed';
 
     // Public Methods
@@ -50,14 +55,14 @@ class Webhooks
     /**
      * Handles one delivery.
      *
-     * @param array<string,string> $headers Lower-cased names.
+     * @param  array<string,string>  $headers  Lower-cased names.
      * @return array{status:int,message:string,id:?int}
      */
     public function receive(string $gatewayHandle, string $body, array $headers): array
     {
         $gateway = Plugin::getInstance()->gateways->getGatewayByHandle($gatewayHandle);
 
-        if ($gateway === null || !$gateway->isEnabled()) {
+        if ($gateway === null || ! $gateway->isEnabled()) {
             return ['status' => 404, 'message' => 'Unknown gateway.', 'id' => null];
         }
 
@@ -75,7 +80,7 @@ class Webhooks
             return ['status' => 400, 'message' => 'No event id.', 'id' => null];
         }
 
-        $now = Sql::date(new DateTime());
+        $now = Sql::date(new DateTime);
 
         try {
             $id = Sql::insertGetId(Tables::WEBHOOKS, [
@@ -120,7 +125,7 @@ class Webhooks
         $gateway = $row !== null ? Plugin::getInstance()->gateways->getGatewayByHandle((string) $row->gateway) : null;
         $payload = $row !== null ? json_decode((string) $row->payload, true) : null;
 
-        if ($gateway === null || !is_array($payload)) {
+        if ($gateway === null || ! is_array($payload)) {
             $this->finish($id, self::STATUS_FAILED, 'The gateway or payload is gone.');
 
             return ['status' => 500, 'message' => 'Unprocessable.', 'id' => $id];
@@ -132,7 +137,7 @@ class Webhooks
 
             foreach ($events as $event) {
                 $event->webhookId = $id;
-                $outcomes[] = $event->type->value . ': ' . Plugin::getInstance()->ledger->apply($event);
+                $outcomes[] = $event->type->value.': '.Plugin::getInstance()->ledger->apply($event);
             }
         } catch (Throwable $e) {
             Log::error("Spare Change webhook {$id} failed: {$e->getMessage()}", ['exception' => $e]);
@@ -154,7 +159,7 @@ class Webhooks
      */
     public function retry(?int $id = null): int
     {
-        $stale = Sql::date((new DateTime())->modify('-10 minutes'));
+        $stale = Sql::date((new DateTime)->modify('-10 minutes'));
 
         Sql::update(Tables::WEBHOOKS, ['status' => self::STATUS_FAILED], static fn (Builder $q) => $q
             ->where('status', self::STATUS_PROCESSING)
@@ -169,7 +174,7 @@ class Webhooks
         $ok = 0;
 
         foreach ($ids as $rowId) {
-            if ($this->process((int)$rowId)['status'] === 200) {
+            if ($this->process((int) $rowId)['status'] === 200) {
                 $ok++;
             }
         }
@@ -213,7 +218,7 @@ class Webhooks
         Sql::update(Tables::WEBHOOKS, [
             'status' => $status,
             'error' => $note !== null ? mb_substr($note, 0, 2000) : null,
-            'dateProcessed' => Sql::date(new DateTime()),
+            'dateProcessed' => Sql::date(new DateTime),
         ], ['id' => $id]);
     }
 }

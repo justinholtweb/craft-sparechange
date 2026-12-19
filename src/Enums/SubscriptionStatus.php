@@ -10,6 +10,7 @@ use function CraftCms\Cms\t;
  * A recurring gift's state, mirrored from the gateway — never decided locally.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum SubscriptionStatus: string

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use CraftCms\Cms\Support\Str;
-use CraftCms\Cms\Support\Facades\ProjectConfig;
 use CraftCms\Cms\ProjectConfig\ProjectConfigHelper;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Str;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 
 use function CraftCms\Cms\t;
@@ -21,6 +21,7 @@ use function CraftCms\Cms\t;
  * Read straight from project config with no mirror table — nothing holds a foreign key to a form.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Forms
@@ -54,15 +55,15 @@ class Forms
         $config = ProjectConfig::get(self::CONFIG_KEY) ?? [];
         $forms = [];
 
-        foreach ((array)$config as $uid => $data) {
-            if (!is_array($data)) {
+        foreach ((array) $config as $uid => $data) {
+            if (! is_array($data)) {
                 continue;
             }
 
             $data = ProjectConfigHelper::unpackAssociativeArray($data);
-            $form = new DonationForm();
+            $form = new DonationForm;
             $form->setAttributes($data);
-            $form->uid = (string)$uid;
+            $form->uid = (string) $uid;
             $forms[] = $form;
         }
 
@@ -70,7 +71,7 @@ class Forms
             $forms[] = $form;
         }
 
-        usort($forms, static fn(DonationForm $a, DonationForm $b) => strcasecmp($a->name, $b->name));
+        usort($forms, static fn (DonationForm $a, DonationForm $b) => strcasecmp($a->name, $b->name));
 
         return $this->_forms = $forms;
     }
@@ -87,7 +88,7 @@ class Forms
 
     public function saveForm(DonationForm $form, bool $runValidation = true): bool
     {
-        if ($runValidation && !$form->validate()) {
+        if ($runValidation && ! $form->validate()) {
             return false;
         }
 
@@ -100,7 +101,7 @@ class Forms
         }
 
         $form->uid ??= (string) Str::uuid();
-        ProjectConfig::set(self::CONFIG_KEY . '.' . $form->uid, $form->getConfig(), "Save donation form “{$form->handle}”");
+        ProjectConfig::set(self::CONFIG_KEY.'.'.$form->uid, $form->getConfig(), "Save donation form “{$form->handle}”");
         $this->_forms = null;
 
         return true;
@@ -112,7 +113,7 @@ class Forms
             return false;
         }
 
-        ProjectConfig::remove(self::CONFIG_KEY . '.' . $form->uid, "Delete donation form “{$form->handle}”");
+        ProjectConfig::remove(self::CONFIG_KEY.'.'.$form->uid, "Delete donation form “{$form->handle}”");
         $this->_forms = null;
 
         return true;

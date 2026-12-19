@@ -6,6 +6,7 @@ namespace JustinHoltWeb\SpareChange\Models;
 
 use DateTime;
 use JustinHoltWeb\SpareChange\Enums\EventType;
+use JustinHoltWeb\SpareChange\Enums\SubscriptionStatus;
 
 /**
  * One fact a gateway proved, in Spare Change's vocabulary.
@@ -15,6 +16,7 @@ use JustinHoltWeb\SpareChange\Enums\EventType;
  * subscription payment *and* a link between a subscription and a donation).
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class GatewayEvent
@@ -24,10 +26,13 @@ class GatewayEvent
 
     /** A signed webhook. */
     public const SOURCE_WEBHOOK = 'webhook';
+
     /** The response to an authenticated API call the server made itself. */
     public const SOURCE_API = 'api';
+
     /** A named staff member. */
     public const SOURCE_STAFF = 'staff';
+
     /** Commerce's own payment pipeline. */
     public const SOURCE_COMMERCE = 'commerce';
 
@@ -57,7 +62,7 @@ class GatewayEvent
 
     public ?string $currency = null;
 
-    /** For subscription status events: a {@see \JustinHoltWeb\SpareChange\Enums\SubscriptionStatus} value. */
+    /** For subscription status events: a {@see SubscriptionStatus} value. */
     public ?string $subscriptionStatus = null;
 
     /** Whether a subscription payment is the first one (Stripe `billing_reason`). Null = unknown. */
@@ -86,8 +91,7 @@ class GatewayEvent
         public EventType $type,
         public string $gateway,
         public bool $testMode = false,
-    ) {
-    }
+    ) {}
 
     /** Builds an event with properties in one call. */
     public static function make(EventType $type, string $gateway, bool $testMode = false, array $props = []): self

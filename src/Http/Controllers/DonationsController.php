@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Http\RespondsWithFlash;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Ui\Controls\Choice;
 use CraftCms\Cms\Ui\Controls\Lightswitch;

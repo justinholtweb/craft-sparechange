@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use CraftCms\Cms\Support\Str;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Str;
 use JustinHoltWeb\SpareChange\Models\Fund;
 
 use function CraftCms\Cms\t;
@@ -14,6 +14,7 @@ use function CraftCms\Cms\t;
  * Funds and designations (Pro), in project config (`spare-change.funds.{uid}`).
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Funds
@@ -46,11 +47,11 @@ class Funds
 
         $funds = [];
 
-        foreach ((array)(ProjectConfig::get(self::CONFIG_KEY) ?? []) as $uid => $data) {
+        foreach ((array) (ProjectConfig::get(self::CONFIG_KEY) ?? []) as $uid => $data) {
             if (is_array($data)) {
-                $fund = new Fund();
+                $fund = new Fund;
                 $fund->setAttributes($data);
-                $fund->uid = (string)$uid;
+                $fund->uid = (string) $uid;
                 $funds[] = $fund;
             }
         }
@@ -59,7 +60,7 @@ class Funds
             $funds[] = $fund;
         }
 
-        usort($funds, static fn(Fund $a, Fund $b) => [$a->sortOrder, $a->name] <=> [$b->sortOrder, $b->name]);
+        usort($funds, static fn (Fund $a, Fund $b) => [$a->sortOrder, $a->name] <=> [$b->sortOrder, $b->name]);
 
         return $this->_funds = $funds;
     }
@@ -67,7 +68,7 @@ class Funds
     /** @return Fund[] */
     public function getEnabledFunds(): array
     {
-        return array_values(array_filter($this->getAllFunds(), static fn(Fund $f) => $f->enabled));
+        return array_values(array_filter($this->getAllFunds(), static fn (Fund $f) => $f->enabled));
     }
 
     public function getFundByUid(string $uid): ?Fund
@@ -82,7 +83,7 @@ class Funds
 
     public function saveFund(Fund $fund, bool $runValidation = true): bool
     {
-        if ($runValidation && !$fund->validate()) {
+        if ($runValidation && ! $fund->validate()) {
             return false;
         }
 
@@ -95,7 +96,7 @@ class Funds
         }
 
         $fund->uid ??= (string) Str::uuid();
-        ProjectConfig::set(self::CONFIG_KEY . '.' . $fund->uid, $fund->getConfig(), "Save fund “{$fund->handle}”");
+        ProjectConfig::set(self::CONFIG_KEY.'.'.$fund->uid, $fund->getConfig(), "Save fund “{$fund->handle}”");
         $this->_funds = null;
 
         return true;
@@ -107,7 +108,7 @@ class Funds
             return false;
         }
 
-        ProjectConfig::remove(self::CONFIG_KEY . '.' . $fund->uid, "Delete fund “{$fund->handle}”");
+        ProjectConfig::remove(self::CONFIG_KEY.'.'.$fund->uid, "Delete fund “{$fund->handle}”");
         $this->_funds = null;
 
         return true;

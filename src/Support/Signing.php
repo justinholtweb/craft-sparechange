@@ -8,9 +8,9 @@ namespace JustinHoltWeb\SpareChange\Support;
  * The keys Spare Change signs donor links with (receipts, statements, the portal).
  *
  * Craft 5 signed with its `securityKey`; Craft 6 has Laravel's `APP_KEY` instead. A receipt link
- * emailed before the upgrade must keep working, so verification also accepts Craft 5's key when
- * the site still has `CRAFT_SECURITY_KEY` in its environment, and Laravel's `previous_keys`.
- * New links are always signed with the current `APP_KEY`.
+ * emailed before the upgrade must keep working, so verification also accepts every key in
+ * Laravel's `app.previous_keys` (`APP_PREVIOUS_KEYS`): an upgrading site adds its old
+ * `CRAFT_SECURITY_KEY` there (UPGRADING.md). New links are always signed with the current key.
  */
 final class Signing
 {
@@ -47,7 +47,6 @@ final class Signing
         return array_values(array_unique(array_filter([
             self::currentKey(),
             ...(is_array($previous) ? $previous : []),
-            (string) env('CRAFT_SECURITY_KEY', ''),
         ], static fn ($key) => is_string($key) && $key !== '')));
     }
 }

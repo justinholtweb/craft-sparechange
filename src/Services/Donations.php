@@ -9,7 +9,7 @@ use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\User\Elements\User;
 use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Database\Sql;
-use JustinHoltWeb\SpareChange\Support\Random;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
@@ -25,11 +25,11 @@ use JustinHoltWeb\SpareChange\Models\PaymentContext;
 use JustinHoltWeb\SpareChange\Models\PaymentStart;
 use JustinHoltWeb\SpareChange\Models\Subscription;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
-
-use function CraftCms\Cms\t;
+use JustinHoltWeb\SpareChange\Support\Random;
 
 use function CraftCms\Cms\site_url;
+use function CraftCms\Cms\t;
+
 /**
  * Turning a public form submission into a pending donation and a gateway hand-off.
  *
@@ -42,13 +42,13 @@ use function CraftCms\Cms\site_url;
  * Nothing here marks anything paid. The donation is `pending` until the ledger hears otherwise.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Donations
 {
     // Constants
     // =========================================================================
-
 
     // Public Methods
     // =========================================================================
@@ -66,7 +66,7 @@ class Donations
     /**
      * Validates a submission and builds the donation, without saving or calling a gateway.
      *
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array{0:?Donation,1:array<string,string>,2:?DonationForm,3:?GatewayInterface} donation, errors (field => message), form, gateway
      */
     public function build(array $input, ?User $user = null): array
@@ -79,15 +79,15 @@ class Donations
         // Form and campaign
         $campaign = null;
 
-        if (isset($input['campaign']) && is_scalar($input['campaign']) && ctype_digit((string)$input['campaign'])) {
-            $campaign = Campaign::find()->id((int)$input['campaign'])->one();
+        if (isset($input['campaign']) && is_scalar($input['campaign']) && ctype_digit((string) $input['campaign'])) {
+            $campaign = Campaign::find()->id((int) $input['campaign'])->one();
 
-            if ($campaign === null || !$campaign->getIsAcceptingDonations()) {
+            if ($campaign === null || ! $campaign->getIsAcceptingDonations()) {
                 return [null, ['campaign' => t('This campaign isn’t accepting donations.', category: 'spare-change')], null, null];
             }
 
             // A fundraiser page belongs to the programme only in Pro.
-            if ($campaign->parentId !== null && !Edition::allowsFundraisers($isPro)) {
+            if ($campaign->parentId !== null && ! Edition::allowsFundraisers($isPro)) {
                 $campaign = $campaign->getParent();
             }
         }
@@ -105,17 +105,17 @@ class Donations
 
         // Frequency
         $frequencies = $form->getFrequencies($isPro);
-        $frequency = Frequency::tryFrom((string)($input['frequency'] ?? '')) ?? $frequencies[0];
+        $frequency = Frequency::tryFrom((string) ($input['frequency'] ?? '')) ?? $frequencies[0];
 
-        if (!in_array($frequency, $frequencies, true)) {
+        if (! in_array($frequency, $frequencies, true)) {
             $frequency = Frequency::Once;
         }
 
         // Currency
         $currencies = $form->getCurrencies($isPro, $settings);
-        $currency = Money::isCurrency($input['currency'] ?? null) ? strtoupper((string)$input['currency']) : $currencies[0];
+        $currency = Money::isCurrency($input['currency'] ?? null) ? strtoupper((string) $input['currency']) : $currencies[0];
 
-        if (!in_array($currency, $currencies, true)) {
+        if (! in_array($currency, $currencies, true)) {
             $errors['currency'] = t('Choose a currency this form accepts.', category: 'spare-change');
             $currency = $currencies[0];
         }
@@ -141,9 +141,9 @@ class Donations
         }
 
         // Donor details
-        $email = trim((string)($input['email'] ?? ''));
-        $firstName = trim((string)($input['firstName'] ?? ''));
-        $lastName = trim((string)($input['lastName'] ?? ''));
+        $email = trim((string) ($input['email'] ?? ''));
+        $firstName = trim((string) ($input['firstName'] ?? ''));
+        $lastName = trim((string) ($input['lastName'] ?? ''));
 
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 255) {
             $errors['email'] = t('Enter a valid email address.', category: 'spare-change');
@@ -154,7 +154,7 @@ class Donations
         }
 
         // Gift Aid (Pro): GBP only, and needs a home address.
-        $giftAid = Edition::allowsGiftAid($isPro) && $settings->giftAidEnabled && $form->giftAid && $currency === 'GBP' && !empty($input['giftAid']);
+        $giftAid = Edition::allowsGiftAid($isPro) && $settings->giftAidEnabled && $form->giftAid && $currency === 'GBP' && ! empty($input['giftAid']);
 
         $address = $this->cleanAddress($input['address'] ?? null);
 
@@ -168,7 +168,7 @@ class Donations
         $fee = 0;
 
         if ($amount !== null && $gateway !== null && Edition::allowsFeeRecovery($isPro) && $form->feeRecovery !== DonationForm::FEES_OFF) {
-            $cover = $form->feeRecovery === DonationForm::FEES_ALWAYS || !empty($input['coverFees']);
+            $cover = $form->feeRecovery === DonationForm::FEES_ALWAYS || ! empty($input['coverFees']);
 
             if ($cover) {
                 [$bp, $fixed] = $gateway->getFeeRate();
@@ -212,7 +212,7 @@ class Donations
         $donation = new Donation([
             'reference' => self::newReference(),
             'paymentStatus' => DonationStatus::Pending->value,
-            'gateway' => (string)$gateway?->getHandle(),
+            'gateway' => (string) $gateway?->getHandle(),
             'testMode' => $settings->isTestMode(),
             'userId' => $user?->id,
             'campaignId' => $campaign?->id,
@@ -229,9 +229,9 @@ class Donations
             'firstName' => mb_substr($firstName, 0, 255),
             'lastName' => mb_substr($lastName, 0, 255),
             'email' => $email,
-            'phone' => $form->askPhone ? (mb_substr(trim((string)($input['phone'] ?? '')), 0, 64) ?: null) : null,
-            'isAnonymous' => $form->allowAnonymous && !empty($input['anonymous']),
-            'comment' => $form->allowComment ? (mb_substr(trim((string)($input['comment'] ?? '')), 0, 1000) ?: null) : null,
+            'phone' => $form->askPhone ? (mb_substr(trim((string) ($input['phone'] ?? '')), 0, 64) ?: null) : null,
+            'isAnonymous' => $form->allowAnonymous && ! empty($input['anonymous']),
+            'comment' => $form->allowComment ? (mb_substr(trim((string) ($input['comment'] ?? '')), 0, 1000) ?: null) : null,
             'giftAid' => $giftAid,
         ] + $tribute);
 
@@ -246,7 +246,7 @@ class Donations
      * Validates, saves the pending donation (and subscription), and asks the gateway where to send
      * the donor.
      *
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array{donation:?Donation,start:?PaymentStart,errors:array<string,string>}
      */
     public function start(array $input, ?User $user, string $ipHash, ?string $cancelUrl = null): array
@@ -261,7 +261,7 @@ class Donations
 
         event($event = new DonationStarting($donation));
 
-        if (!$event->isValid) {
+        if (! $event->isValid) {
             return ['donation' => null, 'start' => null, 'errors' => ['form' => $event->error ?? t('This donation can’t be accepted.', category: 'spare-change')]];
         }
 
@@ -284,16 +284,16 @@ class Donations
             $donation->subscriptionId = $subscription->id;
         }
 
-        if (!Elements::saveElement($donation)) {
-            return ['donation' => null, 'start' => null, 'errors' => array_map(static fn(array $e) => (string)reset($e), $donation->errors()->getMessages())];
+        if (! Elements::saveElement($donation)) {
+            return ['donation' => null, 'start' => null, 'errors' => array_map(static fn (array $e) => (string) reset($e), $donation->errors()->getMessages())];
         }
 
         if ($subscription !== null) {
-            $plugin->subscriptions->update((int)$subscription->id, ['initialDonationId' => $donation->id]);
+            $plugin->subscriptions->update((int) $subscription->id, ['initialDonationId' => $donation->id]);
             $subscription->initialDonationId = $donation->id;
         }
 
-        $plugin->ledger->log((int)$donation->id, 'created', null, DonationStatus::Pending->value, 'donor', null, $user?->id, $donation->totalAmount);
+        $plugin->ledger->log((int) $donation->id, 'created', null, DonationStatus::Pending->value, 'donor', null, $user?->id, $donation->totalAmount);
 
         $context = new PaymentContext(
             returnUrl: $plugin->receipts->receiptUrl($donation, ['sc' => 1]),
@@ -309,7 +309,7 @@ class Donations
         } catch (\Throwable $e) {
             Log::error("Could not start a {$gateway->getHandle()} payment for {$donation->reference}: {$e->getMessage()}");
             Sql::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
-            $plugin->ledger->log((int)$donation->id, 'start.failed', DonationStatus::Pending->value, DonationStatus::Failed->value, 'system', null, null, null, $e->getMessage());
+            $plugin->ledger->log((int) $donation->id, 'start.failed', DonationStatus::Pending->value, DonationStatus::Failed->value, 'system', null, null, null, $e->getMessage());
 
             return ['donation' => $donation, 'start' => null, 'errors' => ['gateway' => t('We couldn’t reach the payment provider. Please try again in a moment.', category: 'spare-change')]];
         }
@@ -320,7 +320,7 @@ class Donations
         }
 
         if ($subscription !== null && $start->subscriptionRef !== null) {
-            $plugin->subscriptions->update((int)$subscription->id, ['gatewaySubscriptionRef' => $start->subscriptionRef]);
+            $plugin->subscriptions->update((int) $subscription->id, ['gatewaySubscriptionRef' => $start->subscriptionRef]);
         }
 
         if ($gateway->isOffline()) {
@@ -333,13 +333,13 @@ class Donations
     /**
      * A gift staff record by hand (a cheque, cash at an event), marked received in one step.
      *
-     * @param array<string,mixed> $attributes
+     * @param  array<string,mixed>  $attributes
      */
     public function createManual(array $attributes, User $user, bool $markReceived = true): Donation
     {
         $settings = Plugin::getInstance()->getSettings();
-        $currency = Money::isCurrency($attributes['currency'] ?? null) ? strtoupper((string)$attributes['currency']) : $settings->getBaseCurrency();
-        $amount = Money::toMinor((string)($attributes['amount'] ?? '0'), $currency);
+        $currency = Money::isCurrency($attributes['currency'] ?? null) ? strtoupper((string) $attributes['currency']) : $settings->getBaseCurrency();
+        $amount = Money::toMinor((string) ($attributes['amount'] ?? '0'), $currency);
         $rate = $settings->rateFor($currency);
 
         if ($amount <= 0) {
@@ -354,30 +354,30 @@ class Donations
             'reference' => self::newReference(),
             'paymentStatus' => DonationStatus::Pending->value,
             'gateway' => 'offline',
-            'testMode' => (bool)($attributes['testMode'] ?? false),
-            'campaignId' => isset($attributes['campaignId']) && $attributes['campaignId'] !== '' ? (int)$attributes['campaignId'] : null,
-            'fundUid' => ($attributes['fundUid'] ?? '') !== '' ? (string)$attributes['fundUid'] : null,
+            'testMode' => (bool) ($attributes['testMode'] ?? false),
+            'campaignId' => isset($attributes['campaignId']) && $attributes['campaignId'] !== '' ? (int) $attributes['campaignId'] : null,
+            'fundUid' => ($attributes['fundUid'] ?? '') !== '' ? (string) $attributes['fundUid'] : null,
             'currency' => $currency,
             'amount' => $amount,
             'totalAmount' => $amount,
             'baseCurrency' => $settings->getBaseCurrency(),
             'baseAmount' => Money::convert($amount, $currency, $settings->getBaseCurrency(), $rate),
             'exchangeRate' => $rate,
-            'firstName' => trim((string)($attributes['firstName'] ?? '')) ?: null,
-            'lastName' => trim((string)($attributes['lastName'] ?? '')) ?: null,
-            'email' => trim((string)($attributes['email'] ?? '')) ?: null,
-            'comment' => trim((string)($attributes['comment'] ?? '')) ?: null,
-            'isAnonymous' => !empty($attributes['isAnonymous']),
+            'firstName' => trim((string) ($attributes['firstName'] ?? '')) ?: null,
+            'lastName' => trim((string) ($attributes['lastName'] ?? '')) ?: null,
+            'email' => trim((string) ($attributes['email'] ?? '')) ?: null,
+            'comment' => trim((string) ($attributes['comment'] ?? '')) ?: null,
+            'isAnonymous' => ! empty($attributes['isAnonymous']),
         ]);
 
-        if (!Elements::saveElement($donation)) {
+        if (! Elements::saveElement($donation)) {
             throw new \InvalidArgumentException(implode(' ', $donation->getFirstErrors()));
         }
 
-        Plugin::getInstance()->ledger->log((int)$donation->id, 'created', null, DonationStatus::Pending->value, 'staff', null, $user->id, $amount, 'Entered by hand');
+        Plugin::getInstance()->ledger->log((int) $donation->id, 'created', null, DonationStatus::Pending->value, 'staff', null, $user->id, $amount, 'Entered by hand');
 
         if ($markReceived) {
-            Plugin::getInstance()->ledger->markReceived($donation, $user, (string)($attributes['note'] ?? ''));
+            Plugin::getInstance()->ledger->markReceived($donation, $user, (string) ($attributes['note'] ?? ''));
         }
 
         return Donation::find()->id($donation->id)->one() ?? $donation;
@@ -399,17 +399,17 @@ class Donations
     // =========================================================================
 
     /**
-     * @param array<string,string> $errors
+     * @param  array<string,string>  $errors
      */
     private function resolveAmount(array $input, DonationForm $form, string $currency, array &$errors): ?int
     {
         $settings = Plugin::getInstance()->getSettings();
-        $custom = trim((string)($input['customAmount'] ?? ''));
-        $chosen = trim((string)($input['amount'] ?? ''));
+        $custom = trim((string) ($input['customAmount'] ?? ''));
+        $chosen = trim((string) ($input['amount'] ?? ''));
 
         try {
             if ($custom !== '') {
-                if (!$form->allowCustomAmount) {
+                if (! $form->allowCustomAmount) {
                     $errors['amount'] = t('Choose one of the amounts.', category: 'spare-change');
 
                     return null;
@@ -476,7 +476,7 @@ class Donations
         $settings = Plugin::getInstance()->getSettings();
         $from = $settings->rateFor($form->currency) ?? '1';
         $to = $settings->rateFor($currency) ?? '1';
-        $rate = (string)((float)$from / (float)$to);
+        $rate = (string) ((float) $from / (float) $to);
 
         return [
             max(1, Money::convert($form->minAmount, $form->currency, $currency, $rate)),
@@ -487,14 +487,14 @@ class Donations
     /** @return array<string,string> */
     private function cleanAddress(mixed $address): array
     {
-        if (!is_array($address)) {
+        if (! is_array($address)) {
             return [];
         }
 
         $clean = [];
 
         foreach (['line1', 'line2', 'city', 'region', 'postalCode', 'country'] as $key) {
-            $value = trim((string)(is_scalar($address[$key] ?? null) ? $address[$key] : ''));
+            $value = trim((string) (is_scalar($address[$key] ?? null) ? $address[$key] : ''));
 
             if ($value !== '') {
                 $clean[$key] = mb_substr($value, 0, 255);
@@ -505,19 +505,19 @@ class Donations
     }
 
     /**
-     * @param array<string,string> $errors
+     * @param  array<string,string>  $errors
      * @return array<string,string|null>
      */
     private function cleanTribute(array $tribute, array &$errors): array
     {
-        $type = TributeType::tryFrom((string)($tribute['type'] ?? ''));
-        $name = trim((string)($tribute['name'] ?? ''));
+        $type = TributeType::tryFrom((string) ($tribute['type'] ?? ''));
+        $name = trim((string) ($tribute['name'] ?? ''));
 
         if ($type === null || $name === '') {
             return [];
         }
 
-        $recipientEmail = trim((string)($tribute['recipientEmail'] ?? ''));
+        $recipientEmail = trim((string) ($tribute['recipientEmail'] ?? ''));
 
         if ($recipientEmail !== '' && filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
             $errors['tribute'] = t('Enter a valid email address for the person to notify.', category: 'spare-change');
@@ -528,9 +528,9 @@ class Donations
         return [
             'tributeType' => $type->value,
             'tributeName' => mb_substr($name, 0, 255),
-            'tributeRecipientName' => mb_substr(trim((string)($tribute['recipientName'] ?? '')), 0, 255) ?: null,
+            'tributeRecipientName' => mb_substr(trim((string) ($tribute['recipientName'] ?? '')), 0, 255) ?: null,
             'tributeRecipientEmail' => $recipientEmail ?: null,
-            'tributeMessage' => mb_substr(trim((string)($tribute['message'] ?? '')), 0, 1000) ?: null,
+            'tributeMessage' => mb_substr(trim((string) ($tribute['message'] ?? '')), 0, 1000) ?: null,
         ];
     }
 
@@ -541,8 +541,8 @@ class Donations
             $host = parse_url($url, PHP_URL_HOST);
             $siteHost = parse_url(site_url(), PHP_URL_HOST);
 
-            if ((str_starts_with($url, '/') && !str_starts_with($url, '//')) || ($host !== null && $host === $siteHost)) {
-                return site_url(ltrim((string)parse_url($url, PHP_URL_PATH), '/'));
+            if ((str_starts_with($url, '/') && ! str_starts_with($url, '//')) || ($host !== null && $host === $siteHost)) {
+                return site_url(ltrim((string) parse_url($url, PHP_URL_PATH), '/'));
             }
         }
 

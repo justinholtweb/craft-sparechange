@@ -22,6 +22,7 @@ use function CraftCms\Cms\t;
  * Amounts are minor units of {@see self::$currency}.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class DonationForm extends Model
@@ -30,42 +31,52 @@ class DonationForm extends Model
     // =========================================================================
 
     public const FEES_OFF = 'off';
+
     public const FEES_OPTIONAL = 'optional';
+
     public const FEES_ALWAYS = 'always';
 
     // Properties
     // =========================================================================
 
     public ?string $uid = null;
+
     public string $name = '';
+
     public string $handle = '';
+
     public string $currency = 'USD';
 
     /** Other currencies the donor may pick (Pro multi-currency). Levels are converted at the configured rate. */
     public array $currencies = [];
 
-    /** @var array<int,array<string,mixed>> Suggested amounts: `amount` (minor units) and an optional `label`. */
+    /** @var array<int, mixed> Suggested amounts: `amount` (minor units) and an optional `label`. Checked, because a post can hold anything. */
     public array $levels = [];
 
     /** Which level is preselected, by amount. 0 = none. */
     public int $defaultAmount = 0;
 
     public bool $allowCustomAmount = true;
+
     public int $minAmount = 100;
+
     /** 0 = no maximum. */
     public int $maxAmount = 0;
 
     /** @var string[] Frequency values. Anything but `once` needs Pro. */
     public array $frequencies = ['once'];
+
     public string $defaultFrequency = 'once';
 
     public string $feeRecovery = self::FEES_OFF;
+
     public bool $feeRecoveryDefault = true;
 
     public bool $tributes = false;
 
     /** @var string[] Fund uids the donor may choose from. Empty = no choice. */
     public array $funds = [];
+
     /** Fund uid applied when the donor doesn't choose (or there's no choice). */
     public string $defaultFund = '';
 
@@ -73,15 +84,21 @@ class DonationForm extends Model
     public array $gateways = [];
 
     public bool $askAddress = false;
+
     public bool $askPhone = false;
+
     public bool $allowAnonymous = true;
+
     public bool $allowComment = true;
+
     public bool $giftAid = false;
 
     public string $paymentMode = 'standalone';
 
     public string $heading = '';
+
     public string $intro = '';
+
     public string $submitLabel = '';
 
     // Public Methods
@@ -102,9 +119,9 @@ class DonationForm extends Model
         $out = [];
 
         foreach ($this->frequencies as $value) {
-            $frequency = Frequency::tryFrom((string)$value);
+            $frequency = Frequency::tryFrom((string) $value);
 
-            if ($frequency === null || ($frequency->isRecurring() && (!$isPro || $this->getPaymentMode() === PaymentMode::Commerce))) {
+            if ($frequency === null || ($frequency->isRecurring() && (! $isPro || $this->getPaymentMode() === PaymentMode::Commerce))) {
                 continue;
             }
 
@@ -129,11 +146,11 @@ class DonationForm extends Model
 
         if ($isPro && $this->getPaymentMode() === PaymentMode::Standalone) {
             foreach ($this->currencies as $code) {
-                if (!Money::isCurrency($code)) {
+                if (! Money::isCurrency($code)) {
                     continue;
                 }
 
-                $code = strtoupper((string)$code);
+                $code = strtoupper((string) $code);
 
                 if ($settings === null || $settings->rateFor($code) !== null) {
                     $out[] = $code;
@@ -156,7 +173,7 @@ class DonationForm extends Model
         $levels = [];
 
         foreach ($this->levels as $level) {
-            $amount = (int)($level['amount'] ?? 0);
+            $amount = (int) ($level['amount'] ?? 0);
 
             if ($amount <= 0) {
                 continue;
@@ -170,15 +187,15 @@ class DonationForm extends Model
                     continue;
                 }
 
-                $rate = (string)((float)$from / (float)$to);
+                $rate = (string) ((float) $from / (float) $to);
                 $unit = 10 ** Money::exponent($currency);
-                $amount = max($unit, (int)(round(Money::convert($amount, $this->currency, $currency, $rate) / $unit) * $unit));
+                $amount = max($unit, (int) (round(Money::convert($amount, $this->currency, $currency, $rate) / $unit) * $unit));
             }
 
             $levels[] = [
                 'amount' => $amount,
-                'label' => (string)($level['label'] ?? ''),
-                'default' => (int)($level['amount'] ?? 0) === $this->defaultAmount,
+                'label' => (string) ($level['label'] ?? ''),
+                'default' => (int) ($level['amount'] ?? 0) === $this->defaultAmount,
             ];
         }
 
@@ -198,7 +215,7 @@ class DonationForm extends Model
             'handle' => $this->handle,
             'currency' => strtoupper($this->currency),
             'currencies' => array_values(array_map('strtoupper', array_filter($this->currencies, [Money::class, 'isCurrency']))),
-            'levels' => array_values(array_map(static fn(array $l) => ['amount' => (int)$l['amount'], 'label' => (string)($l['label'] ?? '')], $this->levels)),
+            'levels' => array_values(array_map(static fn (array $l) => ['amount' => (int) $l['amount'], 'label' => (string) ($l['label'] ?? '')], $this->levels)),
             'defaultAmount' => $this->defaultAmount,
             'allowCustomAmount' => $this->allowCustomAmount,
             'minAmount' => $this->minAmount,
@@ -270,14 +287,14 @@ class DonationForm extends Model
 
     public function validateLevels(string $attribute): void
     {
-        if ($this->levels === [] && !$this->allowCustomAmount) {
+        if ($this->levels === [] && ! $this->allowCustomAmount) {
             $this->addError($attribute, t('Add at least one amount, or allow a custom amount.', category: 'spare-change'));
 
             return;
         }
 
         foreach ($this->levels as $level) {
-            if (!is_array($level) || !isset($level['amount']) || (int)$level['amount'] <= 0) {
+            if (! is_array($level) || ! isset($level['amount']) || (int) $level['amount'] <= 0) {
                 $this->addError($attribute, t('Every amount must be greater than zero.', category: 'spare-change'));
 
                 return;

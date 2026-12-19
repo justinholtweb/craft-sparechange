@@ -12,6 +12,7 @@ use GuzzleHttp\Exception\GuzzleException;
  * HTTP errors returned as responses rather than thrown so the gateway can read the error body.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class GuzzleTransport implements TransportInterface
@@ -37,7 +38,7 @@ class GuzzleTransport implements TransportInterface
         try {
             $response = (new Client)->request($method, $url, $guzzle);
         } catch (GuzzleException $e) {
-            throw new GatewayHttpException('Could not reach ' . (parse_url($url, PHP_URL_HOST) ?: 'the gateway') . ': ' . $e->getMessage(), null, $e);
+            throw new GatewayHttpException('Could not reach '.(parse_url($url, PHP_URL_HOST) ?: 'the gateway').': '.$e->getMessage(), null, $e);
         }
 
         $headers = [];
@@ -46,6 +47,6 @@ class GuzzleTransport implements TransportInterface
             $headers[strtolower($name)] = implode(', ', $values);
         }
 
-        return new HttpResponse($response->getStatusCode(), (string)$response->getBody(), $headers);
+        return new HttpResponse($response->getStatusCode(), (string) $response->getBody(), $headers);
     }
 }

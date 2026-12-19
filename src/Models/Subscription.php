@@ -22,6 +22,7 @@ use function CraftCms\Cms\t;
  * and every payment and status change arrives here as a webhook.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Subscription extends Model
@@ -30,29 +31,53 @@ class Subscription extends Model
     // =========================================================================
 
     public ?int $id = null;
+
     public ?string $uid = null;
+
     public string $reference = '';
+
     public string $gateway = '';
+
     public ?string $gatewaySubscriptionRef = null;
+
     public string $status = 'pending';
+
     public bool $testMode = false;
+
     public ?int $donorId = null;
+
     public ?int $campaignId = null;
+
     public ?int $initialDonationId = null;
+
     public ?string $formUid = null;
+
     public ?string $fundUid = null;
+
     public string $frequency = 'monthly';
+
     public string $currency = 'USD';
+
     public int $amount = 0;
+
     public int $feeAmount = 0;
+
     public int $totalAmount = 0;
+
     public int $renewalCount = 0;
+
     public int $failureCount = 0;
+
     public ?DateTime $startedAt = null;
+
     public ?DateTime $lastPaymentAt = null;
+
     public ?DateTime $nextPaymentAt = null;
+
     public ?DateTime $cancelledAt = null;
+
     public ?DateTime $dateCreated = null;
+
     public ?DateTime $dateUpdated = null;
 
     // Public Methods
@@ -117,7 +142,7 @@ class Subscription extends Model
      */
     public function getDonations(): array
     {
-        return $this->id !== null ? Donation::find()->subscriptionId($this->id)->orderBy("elements.dateCreated", "desc")->all() : [];
+        return $this->id !== null ? Donation::find()->subscriptionId($this->id)->orderBy('elements.dateCreated', 'desc')->all() : [];
     }
 
     public function getGatewayName(): string

@@ -8,6 +8,7 @@ namespace JustinHoltWeb\SpareChange\Enums;
  * How a form takes the money.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum PaymentMode: string

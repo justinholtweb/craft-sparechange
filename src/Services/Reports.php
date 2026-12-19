@@ -10,10 +10,10 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use JustinHoltWeb\SpareChange\Database\Sql;
-use JustinHoltWeb\SpareChange\Helpers\Money;
-use JustinHoltWeb\SpareChange\Enums\DonationStatus;
-use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
+use JustinHoltWeb\SpareChange\Enums\DonationStatus;
+use JustinHoltWeb\SpareChange\Helpers\Money;
+use JustinHoltWeb\SpareChange\Plugin;
 
 /**
  * Fundraising numbers, in the base currency.
@@ -24,6 +24,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * never the charity's money.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Reports
@@ -72,7 +73,7 @@ class Reports
             'refunds' => max(0, $gross - $net),
             'net' => $net,
             'fees' => (int) ($row->fees ?? 0),
-            'average' => $count > 0 ? (int)round($gross / $count) : 0,
+            'average' => $count > 0 ? (int) round($gross / $count) : 0,
             'donors' => (int) ($row->donors ?? 0),
             'newDonors' => $newDonors,
             'recurring' => (int) ($row->recurring ?? 0),
@@ -88,7 +89,7 @@ class Reports
      */
     public function breakdown(string $column, DateTime $from, DateTime $to): array
     {
-        if (!in_array($column, ['campaignId', 'fundUid', 'gateway', 'frequency', 'currency'], true)) {
+        if (! in_array($column, ['campaignId', 'fundUid', 'gateway', 'frequency', 'currency'], true)) {
             throw new InvalidArgumentException("Can't group by $column.");
         }
 
@@ -150,7 +151,7 @@ class Reports
     public function retention(DateTime $from, DateTime $to): ?float
     {
         $length = $to->getTimestamp() - $from->getTimestamp();
-        $previousFrom = (new DateTime())->setTimestamp($from->getTimestamp() - $length);
+        $previousFrom = (new DateTime)->setTimestamp($from->getTimestamp() - $length);
 
         $previous = $this->donorIds($previousFrom, $from);
 
@@ -187,8 +188,8 @@ class Reports
                 'Title' => '',
                 'First name' => (string) $row->firstName,
                 'Last name' => (string) $row->lastName,
-                'House name or number' => (string)($address['line1'] ?? ''),
-                'Postcode' => strtoupper((string)($address['postalCode'] ?? '')),
+                'House name or number' => (string) ($address['line1'] ?? ''),
+                'Postcode' => strtoupper((string) ($address['postalCode'] ?? '')),
                 'Aggregated donations' => '',
                 'Sponsored event' => 'No',
                 'Donation date' => new DateTime((string) $row->paidAt, new DateTimeZone('UTC'))->format('d/m/y'),

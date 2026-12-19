@@ -7,10 +7,10 @@ namespace JustinHoltWeb\SpareChange\Twig;
 use CraftCms\Cms\Config\GeneralConfig;
 use CraftCms\Cms\Support\Query;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
-use JustinHoltWeb\SpareChange\Elements\Queries\CampaignQuery;
-use JustinHoltWeb\SpareChange\Elements\Queries\DonationQuery;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
+use JustinHoltWeb\SpareChange\Elements\Queries\CampaignQuery;
+use JustinHoltWeb\SpareChange\Elements\Queries\DonationQuery;
 use JustinHoltWeb\SpareChange\Gateways\GatewayInterface;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Helpers\Templates;
@@ -20,6 +20,7 @@ use JustinHoltWeb\SpareChange\Plugin;
 use Twig\Markup;
 
 use function CraftCms\Cms\site_url;
+
 /**
  * `craft.spareChange` — the Twig API.
  *
@@ -30,6 +31,7 @@ use function CraftCms\Cms\site_url;
  * ```
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class SpareChangeVariable
@@ -43,8 +45,8 @@ class SpareChangeVariable
     /** One campaign by slug or id. */
     public function campaign(string|int $slugOrId): ?Campaign
     {
-        return is_int($slugOrId) || ctype_digit((string)$slugOrId)
-            ? Campaign::find()->id((int)$slugOrId)->one()
+        return is_int($slugOrId) || ctype_digit((string) $slugOrId)
+            ? Campaign::find()->id((int) $slugOrId)->one()
             : Campaign::find()->slug(Query::escapeParam((string) $slugOrId))->one();
     }
 
@@ -61,7 +63,7 @@ class SpareChangeVariable
     {
         $plugin = Plugin::getInstance();
 
-        if (!$plugin->receipts->verifyAccess($reference, $access)) {
+        if (! $plugin->receipts->verifyAccess($reference, $access)) {
             return null;
         }
 
@@ -82,7 +84,7 @@ class SpareChangeVariable
     /**
      * Renders the donation form (`_front/_form.twig`, overridable).
      *
-     * @param array{campaign?:Campaign|null} $options
+     * @param  array{campaign?: Campaign|null, registerAssets?: bool}  $options
      */
     public function donationForm(?string $handle = null, array $options = []): Markup
     {
@@ -199,11 +201,11 @@ class SpareChangeVariable
     /** The URL a supporter starts a fundraiser page under `$campaign` at (Pro). */
     public function startFundraiserUrl(Campaign $campaign): ?string
     {
-        if (!Plugin::getInstance()->allows('fundraisers') || !$campaign->allowFundraisers || !Plugin::getInstance()->getSettings()->fundraisersEnabled) {
+        if (! Plugin::getInstance()->allows('fundraisers') || ! $campaign->allowFundraisers || ! Plugin::getInstance()->getSettings()->fundraisersEnabled) {
             return null;
         }
 
-        return site_url(trim(Plugin::getInstance()->getSettings()->fundraiserStartPath, '/') . '/' . $campaign->slug);
+        return site_url(trim(Plugin::getInstance()->getSettings()->fundraiserStartPath, '/').'/'.$campaign->slug);
     }
 
     /**
@@ -223,7 +225,7 @@ class SpareChangeVariable
 
         if ($plugin->allows('funds')) {
             foreach ($form->funds as $uid) {
-                $fund = $plugin->funds->getFundByUid((string)$uid);
+                $fund = $plugin->funds->getFundByUid((string) $uid);
 
                 if ($fund !== null && $fund->enabled) {
                     $funds[] = $fund;
@@ -243,7 +245,7 @@ class SpareChangeVariable
             'currencies' => $form->getCurrencies($isPro, $settings),
             'levels' => $form->getLevels(null, $settings),
             'gateways' => $gateways,
-            'recurringGateways' => array_values(array_map(static fn(GatewayInterface $g) => $g->getHandle(), array_filter($gateways, static fn(GatewayInterface $g) => $g->supportsRecurring()))),
+            'recurringGateways' => array_values(array_map(static fn (GatewayInterface $g) => $g->getHandle(), array_filter($gateways, static fn (GatewayInterface $g) => $g->supportsRecurring()))),
             'hasRecurring' => $recurring,
             'funds' => $funds,
             'feeRecovery' => $plugin->allows('feeRecovery') ? $form->feeRecovery : DonationForm::FEES_OFF,

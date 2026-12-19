@@ -10,6 +10,7 @@ use function CraftCms\Cms\t;
  * How often a gift repeats. Everything but `once` is Pro (recurring giving).
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum Frequency: string

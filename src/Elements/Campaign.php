@@ -35,6 +35,7 @@ use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Http\Controllers\FrontController;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 use JustinHoltWeb\SpareChange\Plugin;
+use JustinHoltWeb\SpareChange\Services\Campaigns;
 use Override;
 use Stringable;
 
@@ -45,7 +46,7 @@ use function CraftCms\Cms\t;
  * A fundraising campaign, or (Pro) a supporter's fundraiser page under one.
  *
  * Totals (`raisedAmount`, `donationCount`, `donorCount`) are recomputed from the ledger by
- * {@see \JustinHoltWeb\SpareChange\Services\Campaigns::recalculate()}, never incremented, and the
+ * {@see Campaigns::recalculate()}, never incremented, and the
  * element save never writes them. A fundraiser page's gifts also count towards its parent.
  */
 #[Ruleset(CampaignRules::class)] // @phpstan-ignore argument.type
@@ -639,7 +640,7 @@ class Campaign extends Element
 
     /** Campaign and fundraiser pages render through Spare Change's front controller. */
     #[Override]
-    protected function route(): ElementRoute|null
+    protected function route(): ?ElementRoute
     {
         if (! $this->previewing && ! in_array($this->getStatus(), [self::STATUS_LIVE, self::STATUS_UPCOMING, self::STATUS_ENDED], true)) {
             return null;

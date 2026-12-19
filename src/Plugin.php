@@ -12,12 +12,12 @@ use CraftCms\Cms\FieldLayout\FieldLayout;
 use CraftCms\Cms\FieldLayout\LayoutElements\TitleField;
 use CraftCms\Cms\GarbageCollection\Actions\DeletePartialElements;
 use CraftCms\Cms\GarbageCollection\Events\RunningGarbageCollection;
+use CraftCms\Cms\Http\Middleware\PreventRequestForgery;
 use CraftCms\Cms\Plugin\Plugin as BasePlugin;
 use CraftCms\Cms\ProjectConfig\Events\ProjectConfigRebuilt;
 use CraftCms\Cms\Support\Facades\Fields;
-use CraftCms\Cms\Support\Facades\ProjectConfig;
-use CraftCms\Cms\Http\Middleware\PreventRequestForgery;
 use CraftCms\Cms\Support\Facades\HtmlStack;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
 use CraftCms\Cms\Twig\Variables\CraftVariable;
 use CraftCms\Cms\Ui\Ui;
 use CraftCms\Cms\Ui\UiContext;
@@ -26,8 +26,8 @@ use CraftCms\Cms\User\Elements\User;
 use CraftCms\Cms\View\Events\TemplateGlobalsResolving;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
-use JustinHoltWeb\SpareChange\Console\Commands\DonationsReconcileCommand;
 use JustinHoltWeb\SpareChange\Console\Commands\DonationsRecomputeCommand;
+use JustinHoltWeb\SpareChange\Console\Commands\DonationsReconcileCommand;
 use JustinHoltWeb\SpareChange\Console\Commands\DonorsAnonymizeCommand;
 use JustinHoltWeb\SpareChange\Console\Commands\StatementsSendCommand;
 use JustinHoltWeb\SpareChange\Console\Commands\WebhooksListCommand;
@@ -196,11 +196,8 @@ class Plugin extends BasePlugin
     #[Override]
     public static function getInstance(): static
     {
+        /** @var static $plugin */
         $plugin = parent::getInstance();
-
-        if (! $plugin instanceof static) {
-            throw new LogicException('Spare Change is not loaded.');
-        }
 
         return $plugin;
     }
@@ -387,7 +384,7 @@ class Plugin extends BasePlugin
         $messages = [];
 
         foreach (Notifications::systemMessages() as $message) {
-            $messages[$message->key] = static fn () => $message;
+            $messages[(string) $message->getAttribute('key')] = static fn () => $message;
         }
 
         return $messages;

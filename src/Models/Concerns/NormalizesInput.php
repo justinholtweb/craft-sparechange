@@ -25,7 +25,7 @@ trait NormalizesInput
         $class = new ReflectionClass(static::class);
 
         foreach ($values as $name => $value) {
-            if (! is_string($name) || ! $class->hasProperty($name)) {
+            if (! $class->hasProperty($name)) {
                 continue;
             }
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Element\ElementHelper;
+use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\User\Elements\User;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Helpers\Money;
@@ -22,6 +22,7 @@ use function CraftCms\Cms\t;
  * text, escaped on output — a stranger's page never gets to write HTML.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Fundraisers
@@ -38,7 +39,7 @@ class Fundraisers
     /**
      * Creates or updates a supporter's page.
      *
-     * @param array<string,mixed> $input title, story, goal (decimal)
+     * @param  array<string,mixed>  $input  title, story, goal (decimal)
      * @return array{page:?Campaign,errors:array<string,string>}
      */
     public function save(Campaign $parent, User $user, array $input, ?Campaign $page = null): array
@@ -46,11 +47,11 @@ class Fundraisers
         $errors = [];
 
         if ($page === null) {
-            if (!$parent->allowFundraisers || $parent->parentId !== null || !$parent->getIsAcceptingDonations()) {
+            if (! $parent->allowFundraisers || $parent->parentId !== null || ! $parent->getIsAcceptingDonations()) {
                 return ['page' => null, 'errors' => ['campaign' => t('This campaign doesn’t take fundraiser pages.', category: 'spare-change')]];
             }
 
-            $existing = (int)Campaign::find()->parentId($parent->id)->ownerId($user->id)->status(null)->count();
+            $existing = (int) Campaign::find()->parentId($parent->id)->ownerId($user->id)->status(null)->count();
 
             if ($existing >= self::MAX_PER_CAMPAIGN) {
                 return ['page' => null, 'errors' => ['campaign' => t('You already have the most fundraiser pages this campaign allows.', category: 'spare-change')]];
@@ -59,9 +60,9 @@ class Fundraisers
             return ['page' => null, 'errors' => ['campaign' => t('You can only edit your own fundraiser page.', category: 'spare-change')]];
         }
 
-        $title = trim((string)($input['title'] ?? ''));
-        $story = trim((string)($input['story'] ?? ''));
-        $goal = trim((string)($input['goal'] ?? ''));
+        $title = trim((string) ($input['title'] ?? ''));
+        $story = trim((string) ($input['story'] ?? ''));
+        $goal = trim((string) ($input['goal'] ?? ''));
 
         if ($title === '' || mb_strlen($title) > 120) {
             $errors['title'] = t('Give your page a title (up to 120 characters).', category: 'spare-change');
@@ -93,7 +94,7 @@ class Fundraisers
         $page ??= new Campaign([
             'parentId' => $parent->id,
             'ownerId' => $user->id,
-            'enabled' => !$parent->approveFundraisers,
+            'enabled' => ! $parent->approveFundraisers,
             'acceptDonations' => true,
         ]);
 
@@ -103,11 +104,11 @@ class Fundraisers
         $page->goalAmount = $goalAmount;
 
         if ($isNew) {
-            $page->slug = ElementHelper::generateSlug($title . ' ' . ($user->firstName ?: $user->username));
+            $page->slug = ElementHelper::generateSlug($title.' '.($user->firstName ?: $user->username));
         }
 
-        if (!Elements::saveElement($page)) {
-            return ['page' => $page, 'errors' => array_map(static fn(array $e) => (string)reset($e), $page->errors()->getMessages())];
+        if (! Elements::saveElement($page)) {
+            return ['page' => $page, 'errors' => array_map(static fn (array $e) => (string) reset($e), $page->errors()->getMessages())];
         }
 
         return ['page' => $page, 'errors' => []];

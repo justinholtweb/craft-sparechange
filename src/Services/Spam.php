@@ -26,6 +26,7 @@ use JustinHoltWeb\SpareChange\Support\Signing;
  * IPs are never stored — only an HMAC keyed with the site's security key.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Spam
@@ -34,6 +35,7 @@ class Spam
     // =========================================================================
 
     public const HONEYPOT = 'sc-website';
+
     public const TIMESTAMP = 'sc-ts';
 
     // Public Methods
@@ -54,14 +56,14 @@ class Spam
      * Why a submission should be refused, or null. The reason is for the log; the donor always
      * sees the same generic message so a bot learns nothing.
      *
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      */
     public function check(array $input, string $ipHash, ?int $now = null): ?string
     {
         $settings = Plugin::getInstance()->getSettings();
         $now ??= time();
 
-        if (trim((string)($input[self::HONEYPOT] ?? '')) !== '') {
+        if (trim((string) ($input[self::HONEYPOT] ?? '')) !== '') {
             return 'honeypot';
         }
 
@@ -76,7 +78,7 @@ class Spam
                 return 'timestamp';
             }
 
-            $age = $now - (int)$signed;
+            $age = $now - (int) $signed;
 
             if ($age < $settings->minSubmitSeconds || $age > 86400) {
                 return 'too fast';
@@ -87,7 +89,7 @@ class Spam
             return 'card testing';
         }
 
-        if (!$this->hit($ipHash, $settings->rateLimit)) {
+        if (! $this->hit($ipHash, $settings->rateLimit)) {
             return 'rate limit';
         }
 
@@ -124,6 +126,6 @@ class Spam
             ->where('e.dateCreated', '>=', Sql::date(new DateTime()->modify('-1 hour')))
             ->count();
 
-        return (int)$failures >= $threshold;
+        return (int) $failures >= $threshold;
     }
 }

@@ -11,6 +11,7 @@ namespace JustinHoltWeb\SpareChange\Enums;
  * nothing and the delivery is recorded as ignored.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum EventType: string

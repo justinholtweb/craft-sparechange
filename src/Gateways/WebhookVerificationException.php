@@ -13,6 +13,7 @@ use RuntimeException;
  * never "no secret, so skip the check"), 400 for a missing or wrong signature.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class WebhookVerificationException extends RuntimeException

@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Enums;
 
+use JustinHoltWeb\SpareChange\Services\Ledger;
+
 use function CraftCms\Cms\t;
 
 /**
  * Where a donation's money is.
  *
- * Only {@see \JustinHoltWeb\SpareChange\Services\Ledger} moves a donation between these, and only
+ * Only {@see Ledger} moves a donation between these, and only
  * along the edges in {@see self::canMoveTo()}.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum DonationStatus: string

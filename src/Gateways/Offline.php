@@ -19,6 +19,7 @@ use function CraftCms\Cms\t;
  * donations entered by staff use this gateway too, marked received in the same step.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Offline extends BaseGateway

@@ -13,13 +13,13 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Database\Sql;
-use Throwable;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Models\Settings;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use Throwable;
 
 /**
  * Donor records: who gave, keyed by normalised email, and their personal data's lifecycle.
@@ -38,6 +38,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * {@see collectGarbage()} in the second.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Donors
@@ -88,7 +89,7 @@ class Donors
             $donor->setAddress($donation->getAddress());
 
             try {
-                if (!Elements::saveElement($donor)) {
+                if (! Elements::saveElement($donor)) {
                     $donor = null;
                 }
             } catch (UniqueConstraintViolationException) {
@@ -129,7 +130,7 @@ class Donors
         $donation->donorId = $donor->id;
 
         if ($donation->giftAid && $donor->giftAidDeclaredAt === null) {
-            Sql::update(Tables::DONORS, ['giftAidDeclaredAt' => Sql::date(new DateTime())], ['id' => $donor->id], false);
+            Sql::update(Tables::DONORS, ['giftAidDeclaredAt' => Sql::date(new DateTime)], ['id' => $donor->id], false);
         }
 
         return $donor;
@@ -205,7 +206,7 @@ class Donors
             return;
         }
 
-        $now = Sql::date(new DateTime());
+        $now = Sql::date(new DateTime);
         DB::beginTransaction();
 
         try {
@@ -284,7 +285,7 @@ class Donors
             if ($hard) {
                 $this->anonymize($donor);
             } else {
-                Sql::update(Tables::DONORS, ['erasureRequestedAt' => Sql::date(new DateTime())], ['id' => $donor->id], false);
+                Sql::update(Tables::DONORS, ['erasureRequestedAt' => Sql::date(new DateTime)], ['id' => $donor->id], false);
             }
         }
     }

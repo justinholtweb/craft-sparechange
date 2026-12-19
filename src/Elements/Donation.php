@@ -22,6 +22,7 @@ use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 use JustinHoltWeb\SpareChange\Models\Fund;
 use JustinHoltWeb\SpareChange\Plugin;
+use JustinHoltWeb\SpareChange\Services\Ledger;
 use Override;
 use Stringable;
 
@@ -33,7 +34,7 @@ use function CraftCms\Cms\t;
  *
  * **The element save never writes payment state.** Status, amounts, gateway references and the
  * receipt number are written once when the row is created and afterwards only by
- * {@see \JustinHoltWeb\SpareChange\Services\Ledger}, with conditional updates. An element save that
+ * {@see Ledger}, with conditional updates. An element save that
  * wrote them would race the webhook: a CP request that loaded the donation while it was pending
  * could put it back to pending after Stripe had marked it paid.
  *

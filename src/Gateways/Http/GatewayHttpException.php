@@ -12,6 +12,7 @@ use RuntimeException;
  * The message is safe to log; it never contains a credential.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class GatewayHttpException extends RuntimeException

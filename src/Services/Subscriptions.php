@@ -8,11 +8,11 @@ use CraftCms\Cms\Support\Str;
 use DateTime;
 use Illuminate\Support\Facades\DB;
 use JustinHoltWeb\SpareChange\Database\Sql;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Helpers\Money;
-use JustinHoltWeb\SpareChange\Support\Random;
 use JustinHoltWeb\SpareChange\Models\Subscription;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use JustinHoltWeb\SpareChange\Support\Random;
 
 /**
  * Recurring gifts (Pro): the local mirror of a gateway subscription.
@@ -21,6 +21,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * then on changed only by gateway events through the ledger (or by an authenticated cancel call).
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Subscriptions
@@ -118,7 +119,7 @@ class Subscriptions
             $total += $base * $subscription->getFrequency()->perYear() / 12;
         }
 
-        return (int)round($total);
+        return (int) round($total);
     }
 
     // Private Methods
@@ -175,6 +176,6 @@ class Subscriptions
     /** Now, for the ledger's timestamps. */
     public static function now(): string
     {
-        return (string)Sql::date(new DateTime());
+        return (string) Sql::date(new DateTime);
     }
 }

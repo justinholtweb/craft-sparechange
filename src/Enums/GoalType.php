@@ -10,6 +10,7 @@ use function CraftCms\Cms\t;
  * What a campaign's goal counts.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum GoalType: string

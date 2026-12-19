@@ -10,8 +10,9 @@ use Exception;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use JustinHoltWeb\SpareChange\Database\Sql;
-use JustinHoltWeb\SpareChange\Enums\EventType;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donation;
+use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Gateways\Http\TransportInterface;
 use JustinHoltWeb\SpareChange\Models\GatewayEvent;
 use JustinHoltWeb\SpareChange\Models\PaymentContext;
@@ -19,7 +20,6 @@ use JustinHoltWeb\SpareChange\Models\PaymentStart;
 use JustinHoltWeb\SpareChange\Models\Settings;
 use JustinHoltWeb\SpareChange\Models\Subscription;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
 use RuntimeException;
 
 /**
@@ -27,6 +27,7 @@ use RuntimeException;
  * a gateway doesn't do.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 abstract class BaseGateway implements GatewayInterface
@@ -56,7 +57,7 @@ abstract class BaseGateway implements GatewayInterface
 
     public function startSubscription(Donation $donation, Subscription $subscription, PaymentContext $context): PaymentStart
     {
-        throw new RuntimeException($this->getName() . ' does not take recurring gifts.');
+        throw new RuntimeException($this->getName().' does not take recurring gifts.');
     }
 
     public function completeReturn(Donation $donation, array $query): array
@@ -66,7 +67,7 @@ abstract class BaseGateway implements GatewayInterface
 
     public function verifyWebhook(string $body, array $headers): array
     {
-        throw new WebhookVerificationException($this->getName() . ' does not send webhooks.', 404);
+        throw new WebhookVerificationException($this->getName().' does not send webhooks.', 404);
     }
 
     public function getWebhookEventId(array $payload): ?string
@@ -86,12 +87,12 @@ abstract class BaseGateway implements GatewayInterface
 
     public function refund(Donation $donation, ?int $amount = null): array
     {
-        throw new RuntimeException($this->getName() . ' cannot refund from the control panel.');
+        throw new RuntimeException($this->getName().' cannot refund from the control panel.');
     }
 
     public function cancelSubscription(Subscription $subscription): array
     {
-        throw new RuntimeException($this->getName() . ' has no subscriptions to cancel.');
+        throw new RuntimeException($this->getName().' has no subscriptions to cancel.');
     }
 
     public function fetchPayment(Donation $donation): array

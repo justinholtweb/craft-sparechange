@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Http\RespondsWithFlash;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use Illuminate\Http\Request;
 use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\BuildsScreens;
 use JustinHoltWeb\SpareChange\Plugin;

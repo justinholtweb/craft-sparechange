@@ -13,16 +13,17 @@ use CraftCms\Cms\Support\Query;
 use CraftCms\Cms\Support\Str;
 use Illuminate\Support\Facades\DB;
 use JustinHoltWeb\SpareChange\Database\Sql;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
 
 /**
  * Campaign totals and the campaign field layout.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Campaigns
@@ -56,7 +57,7 @@ class Campaigns
         $this->recomputeOne($campaignId);
 
         if ($parentId) {
-            $this->recomputeOne((int)$parentId);
+            $this->recomputeOne((int) $parentId);
         }
     }
 
@@ -68,7 +69,7 @@ class Campaigns
     public function getRecentDonations(Campaign $campaign, int $limit = 10): array
     {
         return Donation::find()
-            ->campaignId($this->familyIds((int)$campaign->id))
+            ->campaignId($this->familyIds((int) $campaign->id))
             ->paymentStatus(DonationStatus::countingValues())
             ->testMode(false)
             ->orderBy(Tables::DONATIONS.'.paidAt', 'desc')
@@ -108,7 +109,7 @@ class Campaigns
     {
         $layout->type = Campaign::class;
 
-        if (!$layout->uid) {
+        if (! $layout->uid) {
             $layout->uid = Fields::getLayoutByType(Campaign::class)->uid ?? (string) Str::uuid();
         }
 

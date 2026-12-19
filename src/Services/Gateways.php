@@ -18,6 +18,7 @@ use JustinHoltWeb\SpareChange\Plugin;
  * The gateway registry and the HTTP transport they share.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Gateways
@@ -47,9 +48,7 @@ class Gateways
         $this->_gateways = [];
 
         foreach ($event->gateways as $gateway) {
-            if ($gateway instanceof GatewayInterface) {
-                $this->_gateways[$gateway->getHandle()] = $gateway;
-            }
+            $this->_gateways[$gateway->getHandle()] = $gateway;
         }
 
         return $this->_gateways;
@@ -72,15 +71,15 @@ class Gateways
         $out = [];
 
         foreach ($this->getAllGateways() as $handle => $gateway) {
-            if (!$gateway->isEnabled() || !$gateway->isConfigured($testMode)) {
+            if (! $gateway->isEnabled() || ! $gateway->isConfigured($testMode)) {
                 continue;
             }
 
-            if ($form !== null && $form->gateways !== [] && !in_array($handle, $form->gateways, true)) {
+            if ($form !== null && $form->gateways !== [] && ! in_array($handle, $form->gateways, true)) {
                 continue;
             }
 
-            if ($recurring && !$gateway->supportsRecurring()) {
+            if ($recurring && ! $gateway->supportsRecurring()) {
                 continue;
             }
 
@@ -92,7 +91,7 @@ class Gateways
 
     public function getTransport(): TransportInterface
     {
-        return $this->_transport ??= new GuzzleTransport();
+        return $this->_transport ??= new GuzzleTransport;
     }
 
     /** Swaps the transport (the test suite's fake). */

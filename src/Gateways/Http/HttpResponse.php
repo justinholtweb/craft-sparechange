@@ -4,24 +4,23 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways\Http;
 
-
 /**
  * A gateway's HTTP answer, reduced to what the gateway classes read.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class HttpResponse
 {
     /**
-     * @param array<string,string> $headers Lower-cased names.
+     * @param  array<string,string>  $headers  Lower-cased names.
      */
     public function __construct(
         public int $status,
         public string $body,
         public array $headers = [],
-    ) {
-    }
+    ) {}
 
     public function isOk(): bool
     {

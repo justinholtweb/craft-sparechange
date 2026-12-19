@@ -7,8 +7,8 @@ namespace JustinHoltWeb\SpareChange\Models;
 use CraftCms\Cms\Plugin\PluginSettings;
 use CraftCms\Cms\Support\Env;
 use Illuminate\Validation\Rule;
-use JustinHoltWeb\SpareChange\Models\Concerns\NormalizesInput;
 use JustinHoltWeb\SpareChange\Helpers\Money;
+use JustinHoltWeb\SpareChange\Models\Concerns\NormalizesInput;
 
 use function CraftCms\Cms\t;
 
@@ -23,6 +23,7 @@ use function CraftCms\Cms\t;
  * gateway credentials exist.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Settings extends PluginSettings
@@ -33,12 +34,15 @@ class Settings extends PluginSettings
     // =========================================================================
 
     public const STRIPE_CHECKOUT = 'checkout';
+
     public const STRIPE_ELEMENTS = 'elements';
 
     public const PAYPAL_VERIFY_API = 'api';
+
     public const PAYPAL_VERIFY_CERTIFICATE = 'certificate';
 
     public const ON_USER_DELETE_ANONYMIZE = 'anonymize';
+
     public const ON_USER_DELETE_DETACH = 'detach';
 
     // Properties
@@ -73,62 +77,92 @@ class Settings extends PluginSettings
     // Stripe -------------------------------------------------------------------
 
     public bool $stripeEnabled = false;
+
     public string $stripeMode = self::STRIPE_CHECKOUT;
+
     public string $stripePublishableKey = '$STRIPE_PUBLISHABLE_KEY';
+
     public string $stripeSecretKey = '$STRIPE_SECRET_KEY';
+
     public string $stripeWebhookSecret = '$STRIPE_WEBHOOK_SECRET';
+
     public string $stripeTestPublishableKey = '$STRIPE_TEST_PUBLISHABLE_KEY';
+
     public string $stripeTestSecretKey = '$STRIPE_TEST_SECRET_KEY';
+
     public string $stripeTestWebhookSecret = '$STRIPE_TEST_WEBHOOK_SECRET';
+
     /** Seconds a Stripe signature stays valid, as in Stripe's own libraries. */
     public int $stripeWebhookTolerance = 300;
+
     /** Fee recovery rate, basis points (290 = 2.9%). */
     public int $stripeFeePercent = 290;
+
     /** Fee recovery fixed part, minor units of the donation's currency. */
     public int $stripeFeeFixed = 30;
 
     // PayPal -------------------------------------------------------------------
 
     public bool $paypalEnabled = false;
+
     public string $paypalClientId = '$PAYPAL_CLIENT_ID';
+
     public string $paypalSecret = '$PAYPAL_SECRET';
+
     public string $paypalWebhookId = '$PAYPAL_WEBHOOK_ID';
+
     public string $paypalSandboxClientId = '$PAYPAL_SANDBOX_CLIENT_ID';
+
     public string $paypalSandboxSecret = '$PAYPAL_SANDBOX_SECRET';
+
     public string $paypalSandboxWebhookId = '$PAYPAL_SANDBOX_WEBHOOK_ID';
+
     public string $paypalBrandName = '';
+
     /**
      * How PayPal webhooks are verified: `api` asks PayPal's verify-webhook-signature endpoint
      * (no certificate trust needed); `certificate` verifies offline against PayPal's certificate,
      * fetched without redirects from PayPal's hosts and chained to a trusted CA.
      */
     public string $paypalWebhookVerification = self::PAYPAL_VERIFY_API;
+
     public int $paypalFeePercent = 349;
+
     public int $paypalFeeFixed = 49;
 
     // Offline ------------------------------------------------------------------
 
     public bool $offlineEnabled = true;
+
     public string $offlineLabel = 'Pay by check or bank transfer';
-    public string $offlineInstructions = "Please make your check payable to our organization and include your donation reference.";
+
+    public string $offlineInstructions = 'Please make your check payable to our organization and include your donation reference.';
 
     // Receipts -----------------------------------------------------------------
 
     public string $receiptPrefix = 'SC-';
+
     public int $receiptPadding = 5;
+
     /** Restart the sequence every calendar year (`SC-2026-00001`). */
     public bool $receiptYearly = true;
+
     public string $organizationName = '';
+
     public string $organizationAddress = '';
+
     /** EIN, registered charity number, etc. Printed on receipts and statements. */
     public string $organizationTaxId = '';
+
     public string $receiptFooter = 'No goods or services were provided in exchange for this contribution.';
 
     // Email --------------------------------------------------------------------
 
     public bool $sendReceipts = true;
+
     /** Comma-separated addresses told about every paid donation. */
     public string $notifyEmails = '';
+
     /** Send email from a queue job rather than during the webhook request. */
     public bool $queueEmails = true;
 
@@ -136,16 +170,20 @@ class Settings extends PluginSettings
 
     /** Payments a single IP may start per hour. 0 = unlimited. */
     public int $rateLimit = 10;
+
     /** A form submitted faster than this after rendering is a bot. */
     public int $minSubmitSeconds = 2;
+
     /** Failed payments from one IP in an hour before it may not start another. 0 = off. */
     public int $cardTestingThreshold = 3;
 
     // Privacy & housekeeping ---------------------------------------------------
 
     public string $onUserDelete = self::ON_USER_DELETE_ANONYMIZE;
+
     /** Pending donations older than this are closed as abandoned. */
     public int $abandonAfterHours = 48;
+
     /** Processed webhook payloads are pruned after this many days (the rows stay). */
     public int $webhookRetentionDays = 90;
 
@@ -153,11 +191,17 @@ class Settings extends PluginSettings
 
     /** Rates into the base currency: `['EUR' => '1.08']` means 1 EUR = 1.08 base. */
     public array $exchangeRates = [];
+
     public bool $giftAidEnabled = false;
+
     public string $giftAidDeclaration = 'I am a UK taxpayer and understand that if I pay less Income Tax and/or Capital Gains Tax than the amount of Gift Aid claimed on all my donations in that tax year it is my responsibility to pay any difference.';
+
     public bool $portalEnabled = true;
+
     public int $portalLinkMinutes = 60;
+
     public bool $fundraisersEnabled = true;
+
     public bool $sendTributeCards = true;
 
     // Public Methods
@@ -207,8 +251,8 @@ class Settings extends PluginSettings
             $code = is_array($row) ? ($row['currency'] ?? null) : $key;
             $rate = is_array($row) ? ($row['rate'] ?? null) : $row;
 
-            if (is_string($code) && strtoupper(trim($code)) === $currency && is_numeric($rate) && (float)$rate > 0) {
-                return (string)$rate;
+            if (is_string($code) && strtoupper(trim($code)) === $currency && is_numeric($rate) && (float) $rate > 0) {
+                return (string) $rate;
             }
         }
 
@@ -220,7 +264,7 @@ class Settings extends PluginSettings
     {
         $emails = array_filter(array_map('trim', preg_split('/[,;\s]+/', $this->notifyEmails) ?: []));
 
-        return array_values(array_filter($emails, static fn(string $e) => filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
+        return array_values(array_filter($emails, static fn (string $e) => filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
     }
 
     /**
@@ -236,8 +280,8 @@ class Settings extends PluginSettings
             $code = is_array($row) ? ($row['currency'] ?? null) : $key;
             $rate = is_array($row) ? ($row['rate'] ?? null) : $row;
 
-            if (Money::isCurrency($code) && is_numeric($rate) && (float)$rate > 0) {
-                $map[strtoupper(trim((string)$code))] = (string)$rate;
+            if (Money::isCurrency($code) && is_numeric($rate) && (float) $rate > 0) {
+                $map[strtoupper(trim((string) $code))] = (string) $rate;
             }
         }
 

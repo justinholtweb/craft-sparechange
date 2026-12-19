@@ -38,6 +38,7 @@ use function CraftCms\Cms\t;
  * Amounts travel as decimal strings ("10.00") and are parsed with {@see Money::toMinor()}.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class PayPal extends BaseGateway
@@ -46,6 +47,7 @@ class PayPal extends BaseGateway
     // =========================================================================
 
     public const LIVE_API = 'https://api-m.paypal.com/';
+
     public const SANDBOX_API = 'https://api-m.sandbox.paypal.com/';
 
     /**
@@ -126,7 +128,7 @@ class PayPal extends BaseGateway
                 'return_url' => $context->returnUrl,
                 'cancel_url' => $context->cancelUrl,
             ]),
-        ], $context->testMode, $donation->reference . '-order');
+        ], $context->testMode, $donation->reference.'-order');
 
         return new PaymentStart(redirectUrl: $this->link($order, ['approve', 'payer-action']), paymentRef: $order['id'] ?? null);
     }
@@ -137,7 +139,7 @@ class PayPal extends BaseGateway
 
         $result = $this->request('POST', 'v1/billing/subscriptions', [
             'plan_id' => $planId,
-            'custom_id' => $donation->reference . ':' . $subscription->reference,
+            'custom_id' => $donation->reference.':'.$subscription->reference,
             'subscriber' => array_filter([
                 'email_address' => $donation->email,
                 'name' => array_filter(['given_name' => $donation->firstName, 'surname' => $donation->lastName]) ?: null,
@@ -149,7 +151,7 @@ class PayPal extends BaseGateway
                 'return_url' => $context->returnUrl,
                 'cancel_url' => $context->cancelUrl,
             ]),
-        ], $context->testMode, $subscription->reference . '-subscription');
+        ], $context->testMode, $subscription->reference.'-subscription');
 
         return new PaymentStart(
             redirectUrl: $this->link($result, ['approve']),
@@ -164,10 +166,10 @@ class PayPal extends BaseGateway
         $subscriptionId = $query['subscription_id'] ?? null;
 
         if (is_string($subscriptionId) && $subscriptionId !== '' && $donation->subscriptionId !== null) {
-            $subscription = $this->request('GET', 'v1/billing/subscriptions/' . rawurlencode($subscriptionId), null, $donation->testMode);
-            [$donationRef] = array_pad(explode(':', (string)($subscription['custom_id'] ?? '')), 2, null);
+            $subscription = $this->request('GET', 'v1/billing/subscriptions/'.rawurlencode($subscriptionId), null, $donation->testMode);
+            [$donationRef] = array_pad(explode(':', (string) ($subscription['custom_id'] ?? '')), 2, null);
 
-            if ($donationRef === null || $donation->reference === null || !hash_equals($donation->reference, $donationRef)) {
+            if ($donationRef === null || $donation->reference === null || ! hash_equals($donation->reference, $donationRef)) {
                 return [];
             }
 
@@ -175,16 +177,16 @@ class PayPal extends BaseGateway
         }
 
         // Only the order this donation was started with may be captured for it.
-        if (!is_string($orderId) || $orderId === '' || $orderId !== $donation->paymentRef) {
+        if (! is_string($orderId) || $orderId === '' || $orderId !== $donation->paymentRef) {
             return [];
         }
 
         try {
-            $order = $this->request('POST', 'v2/checkout/orders/' . rawurlencode($orderId) . '/capture', [], $donation->testMode, $donation->reference . '-capture');
+            $order = $this->request('POST', 'v2/checkout/orders/'.rawurlencode($orderId).'/capture', [], $donation->testMode, $donation->reference.'-capture');
         } catch (GatewayHttpException $e) {
             // Already captured (a refresh of the return page): read the order instead.
             if (str_contains($e->getMessage(), 'ORDER_ALREADY_CAPTURED')) {
-                $order = $this->request('GET', 'v2/checkout/orders/' . rawurlencode($orderId), null, $donation->testMode);
+                $order = $this->request('GET', 'v2/checkout/orders/'.rawurlencode($orderId), null, $donation->testMode);
             } else {
                 throw $e;
             }
@@ -199,7 +201,7 @@ class PayPal extends BaseGateway
             return [];
         }
 
-        $order = $this->request('GET', 'v2/checkout/orders/' . rawurlencode($donation->paymentRef), null, $donation->testMode);
+        $order = $this->request('GET', 'v2/checkout/orders/'.rawurlencode($donation->paymentRef), null, $donation->testMode);
 
         return $this->fromOrder($order, $donation, GatewayEvent::SOURCE_API);
     }
@@ -215,14 +217,14 @@ class PayPal extends BaseGateway
 
         $body = $amount === null ? [] : ['amount' => ['currency_code' => $donation->currency, 'value' => Money::toDecimal($amount, $donation->currency)]];
         $path = $donation->isRenewal || $donation->subscriptionId !== null
-            ? 'v1/payments/sale/' . rawurlencode($donation->transactionRef) . '/refund'
-            : 'v2/payments/captures/' . rawurlencode($donation->transactionRef) . '/refund';
+            ? 'v1/payments/sale/'.rawurlencode($donation->transactionRef).'/refund'
+            : 'v2/payments/captures/'.rawurlencode($donation->transactionRef).'/refund';
 
         if (str_starts_with($path, 'v1/') && $amount !== null) {
             $body = ['amount' => ['total' => Money::toDecimal($amount, $donation->currency), 'currency' => $donation->currency]];
         }
 
-        $refund = $this->request('POST', $path, $body, $donation->testMode, $donation->reference . '-refund-' . ($amount ?? 'all') . '-' . $donation->refundedAmount);
+        $refund = $this->request('POST', $path, $body, $donation->testMode, $donation->reference.'-refund-'.($amount ?? 'all').'-'.$donation->refundedAmount);
 
         return [$this->refundEvent($refund, $donation->testMode, GatewayEvent::SOURCE_API, $donation->transactionRef, $donation)];
     }
@@ -233,7 +235,7 @@ class PayPal extends BaseGateway
             throw new \RuntimeException('This recurring gift has no PayPal subscription.');
         }
 
-        $this->request('POST', 'v1/billing/subscriptions/' . rawurlencode($subscription->gatewaySubscriptionRef) . '/cancel', [
+        $this->request('POST', 'v1/billing/subscriptions/'.rawurlencode($subscription->gatewaySubscriptionRef).'/cancel', [
             'reason' => 'Cancelled by the donor or the organization.',
         ], $subscription->testMode);
 
@@ -274,13 +276,13 @@ class PayPal extends BaseGateway
         }
 
         // In both modes: a delivery naming a certificate anywhere but PayPal is not PayPal's.
-        if (!PayPalSignature::isAllowedCertUrl($certUrl)) {
+        if (! PayPalSignature::isAllowedCertUrl($certUrl)) {
             throw new WebhookVerificationException('PayPal certificate URL is not on a PayPal host.');
         }
 
         $payload = json_decode($body, true);
 
-        if (!is_array($payload) || !isset($payload['id'], $payload['event_type'])) {
+        if (! is_array($payload) || ! isset($payload['id'], $payload['event_type'])) {
             throw new WebhookVerificationException('Not a PayPal event.');
         }
 
@@ -296,6 +298,7 @@ class PayPal extends BaseGateway
                 PayPalSignature::verify(PayPalSignature::message($transmissionId, $time, $webhookId, $body), $signature, $cert, null, $this->caFile);
             } catch (WebhookVerificationException $e) {
                 $last = $e;
+
                 continue;
             }
 
@@ -310,9 +313,10 @@ class PayPal extends BaseGateway
      * with each configured mode's own credentials and webhook id. Only `SUCCESS` passes; an
      * unreachable PayPal is a 503 so the delivery is retried rather than accepted.
      *
-     * @param array<string,string> $ids mode => webhook id
-     * @param array<string,string> $headers
+     * @param  array<string,string>  $ids  mode => webhook id
+     * @param  array<string,string>  $headers
      * @return array{payload:array<string,mixed>,testMode:bool}
+     *
      * @throws WebhookVerificationException
      */
     private function verifyWithApi(array $ids, array $headers, array $payload): array
@@ -322,7 +326,7 @@ class PayPal extends BaseGateway
         foreach ($ids as $mode => $webhookId) {
             $testMode = $mode === 'test';
 
-            if (!$this->isConfigured($testMode)) {
+            if (! $this->isConfigured($testMode)) {
                 continue;
             }
 
@@ -337,7 +341,8 @@ class PayPal extends BaseGateway
                     'webhook_event' => $payload,
                 ], $testMode);
             } catch (GatewayHttpException $e) {
-                Log::warning('PayPal signature check failed to run: ' . $e->getMessage());
+                Log::warning('PayPal signature check failed to run: '.$e->getMessage());
+
                 continue;
             }
 
@@ -348,7 +353,7 @@ class PayPal extends BaseGateway
             }
         }
 
-        if (!$reachable) {
+        if (! $reachable) {
             throw new WebhookVerificationException('PayPal could not be asked to verify this webhook.', 503);
         }
 
@@ -362,18 +367,18 @@ class PayPal extends BaseGateway
 
     public function getWebhookEventType(array $payload): string
     {
-        return (string)($payload['event_type'] ?? '');
+        return (string) ($payload['event_type'] ?? '');
     }
 
     public function normalizeWebhook(array $payload, bool $testMode): array
     {
         $resource = $payload['resource'] ?? null;
 
-        if (!is_array($resource)) {
+        if (! is_array($resource)) {
             return [];
         }
 
-        $events = match ((string)($payload['event_type'] ?? '')) {
+        $events = match ((string) ($payload['event_type'] ?? '')) {
             'PAYMENT.CAPTURE.COMPLETED' => [$this->captureEvent(EventType::PaymentSucceeded, $resource, $testMode)],
             'PAYMENT.CAPTURE.PENDING' => [$this->captureEvent(EventType::PaymentProcessing, $resource, $testMode)],
             'PAYMENT.CAPTURE.DENIED',
@@ -382,7 +387,7 @@ class PayPal extends BaseGateway
             'PAYMENT.CAPTURE.REVERSED' => [$this->refundEvent($resource, $testMode, GatewayEvent::SOURCE_WEBHOOK, $this->upLink($resource, '/captures/'))],
             'PAYMENT.SALE.COMPLETED' => $this->saleEvents($resource, $testMode),
             'PAYMENT.SALE.REFUNDED',
-            'PAYMENT.SALE.REVERSED' => [$this->refundEvent($resource, $testMode, GatewayEvent::SOURCE_WEBHOOK, isset($resource['sale_id']) ? (string)$resource['sale_id'] : null)],
+            'PAYMENT.SALE.REVERSED' => [$this->refundEvent($resource, $testMode, GatewayEvent::SOURCE_WEBHOOK, isset($resource['sale_id']) ? (string) $resource['sale_id'] : null)],
             'BILLING.SUBSCRIPTION.ACTIVATED',
             'BILLING.SUBSCRIPTION.UPDATED',
             'BILLING.SUBSCRIPTION.RE-ACTIVATED',
@@ -420,17 +425,17 @@ class PayPal extends BaseGateway
         $unit = $order['purchase_units'][0] ?? [];
         $reference = $unit['custom_id'] ?? ($unit['reference_id'] ?? null);
 
-        if (!is_string($reference) || $donation->reference === null || !hash_equals($donation->reference, $reference)) {
+        if (! is_string($reference) || $donation->reference === null || ! hash_equals($donation->reference, $reference)) {
             return [];
         }
 
         $capture = $unit['payments']['captures'][0] ?? null;
 
-        if (!is_array($capture)) {
+        if (! is_array($capture)) {
             return [];
         }
 
-        $type = match ((string)($capture['status'] ?? '')) {
+        $type = match ((string) ($capture['status'] ?? '')) {
             'COMPLETED' => EventType::PaymentSucceeded,
             'PENDING' => EventType::PaymentProcessing,
             'DECLINED', 'FAILED' => EventType::PaymentFailed,
@@ -455,7 +460,7 @@ class PayPal extends BaseGateway
 
     private function captureEvent(EventType $type, array $capture, bool $testMode): GatewayEvent
     {
-        $currency = (string)($capture['amount']['currency_code'] ?? '');
+        $currency = (string) ($capture['amount']['currency_code'] ?? '');
 
         return $this->event($type, $testMode, [
             'donationReference' => $capture['custom_id'] ?? ($capture['invoice_id'] ?? null),
@@ -463,7 +468,7 @@ class PayPal extends BaseGateway
             'transactionRef' => $capture['id'] ?? null,
             'amount' => $this->minor($capture['amount']['value'] ?? null, $currency),
             'currency' => $currency !== '' ? strtoupper($currency) : null,
-            'message' => isset($capture['status_details']['reason']) ? (string)$capture['status_details']['reason'] : null,
+            'message' => isset($capture['status_details']['reason']) ? (string) $capture['status_details']['reason'] : null,
         ]);
     }
 
@@ -475,14 +480,14 @@ class PayPal extends BaseGateway
     {
         $total = $refund['seller_payable_breakdown']['total_refunded_amount'] ?? ($refund['total_refunded_amount'] ?? null);
         $value = is_array($total) ? ($total['value'] ?? null) : null;
-        $currency = is_array($total) ? (string)($total['currency_code'] ?? $total['currency'] ?? '') : '';
+        $currency = is_array($total) ? (string) ($total['currency_code'] ?? $total['currency'] ?? '') : '';
 
         if ($value === null) {
             // No cumulative figure: this refund's own amount on top of what the donation already
             // records. Only reachable from an API response we initiated, so it can't be doubled
             // by a redelivery (those carry the cumulative breakdown and are deduplicated anyway).
             $own = $refund['amount'] ?? [];
-            $currency = (string)($own['currency_code'] ?? $own['currency'] ?? ($donation->currency ?? ''));
+            $currency = (string) ($own['currency_code'] ?? $own['currency'] ?? ($donation->currency ?? ''));
             $amount = ($donation->refundedAmount ?? 0) + ($this->minor($own['value'] ?? $own['total'] ?? null, $currency) ?? 0);
         } else {
             $amount = $this->minor($value, $currency);
@@ -502,12 +507,12 @@ class PayPal extends BaseGateway
     {
         $subscriptionId = $sale['billing_agreement_id'] ?? null;
 
-        if (!is_string($subscriptionId) || $subscriptionId === '') {
+        if (! is_string($subscriptionId) || $subscriptionId === '') {
             return [];
         }
 
-        $currency = (string)($sale['amount']['currency'] ?? '');
-        [$donationRef, $subscriptionRef] = array_pad(explode(':', (string)($sale['custom'] ?? '')), 2, null);
+        $currency = (string) ($sale['amount']['currency'] ?? '');
+        [$donationRef, $subscriptionRef] = array_pad(explode(':', (string) ($sale['custom'] ?? '')), 2, null);
 
         return [$this->event(EventType::SubscriptionPayment, $testMode, [
             'donationReference' => $donationRef ?: null,
@@ -522,11 +527,11 @@ class PayPal extends BaseGateway
     /** @return GatewayEvent[] */
     private function fromSubscriptionResource(array $resource, bool $testMode, string $source): array
     {
-        if (!isset($resource['id'])) {
+        if (! isset($resource['id'])) {
             return [];
         }
 
-        $status = match ((string)($resource['status'] ?? '')) {
+        $status = match ((string) ($resource['status'] ?? '')) {
             'APPROVAL_PENDING', 'APPROVED' => 'pending',
             'ACTIVE' => 'active',
             'SUSPENDED' => 'paused',
@@ -535,10 +540,10 @@ class PayPal extends BaseGateway
             default => null,
         };
 
-        [$donationRef, $subscriptionRef] = array_pad(explode(':', (string)($resource['custom_id'] ?? '')), 2, null);
+        [$donationRef, $subscriptionRef] = array_pad(explode(':', (string) ($resource['custom_id'] ?? '')), 2, null);
         $props = [
             'source' => $source,
-            'subscriptionRef' => (string)$resource['id'],
+            'subscriptionRef' => (string) $resource['id'],
             'donationReference' => $donationRef ?: null,
             'subscriptionReference' => $subscriptionRef ?: null,
             'customerRef' => $resource['subscriber']['payer_id'] ?? null,
@@ -560,7 +565,7 @@ class PayPal extends BaseGateway
     {
         $events = [];
 
-        foreach ((array)($dispute['disputed_transactions'] ?? []) as $transaction) {
+        foreach ((array) ($dispute['disputed_transactions'] ?? []) as $transaction) {
             $id = $transaction['seller_transaction_id'] ?? null;
 
             if (is_string($id)) {
@@ -568,7 +573,7 @@ class PayPal extends BaseGateway
                     'transactionRef' => $id,
                     'message' => $type === EventType::DisputeClosed
                         ? (($dispute['dispute_outcome']['outcome_code'] ?? '') === 'RESOLVED_SELLER_FAVOUR' ? 'won' : 'lost')
-                        : (string)($dispute['reason'] ?? ''),
+                        : (string) ($dispute['reason'] ?? ''),
                 ]);
             }
         }
@@ -578,12 +583,12 @@ class PayPal extends BaseGateway
 
     private function minor(mixed $value, string $currency): ?int
     {
-        if (!is_string($value) && !is_int($value) && !is_float($value)) {
+        if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
             return null;
         }
 
         try {
-            return Money::toMinor((string)$value, $currency !== '' ? $currency : 'USD');
+            return Money::toMinor((string) $value, $currency !== '' ? $currency : 'USD');
         } catch (\InvalidArgumentException) {
             return null;
         }
@@ -592,11 +597,11 @@ class PayPal extends BaseGateway
     /** The id at the end of a resource's `up` link that contains `$segment`. */
     private function upLink(array $resource, string $segment): ?string
     {
-        foreach ((array)($resource['links'] ?? []) as $link) {
-            $href = (string)($link['href'] ?? '');
+        foreach ((array) ($resource['links'] ?? []) as $link) {
+            $href = (string) ($link['href'] ?? '');
 
             if (($link['rel'] ?? '') === 'up' && str_contains($href, $segment)) {
-                return basename((string)parse_url($href, PHP_URL_PATH));
+                return basename((string) parse_url($href, PHP_URL_PATH));
             }
         }
 
@@ -606,7 +611,7 @@ class PayPal extends BaseGateway
     /** @param string[] $rels */
     private function link(array $resource, array $rels): ?string
     {
-        foreach ((array)($resource['links'] ?? []) as $link) {
+        foreach ((array) ($resource['links'] ?? []) as $link) {
             if (in_array($link['rel'] ?? '', $rels, true) && is_string($link['href'] ?? null)) {
                 return $link['href'];
             }
@@ -634,8 +639,8 @@ class PayPal extends BaseGateway
                 'name' => t('Recurring donation', category: 'spare-change'),
                 'type' => 'SERVICE',
                 'category' => 'CHARITY',
-            ], $testMode, 'sparechange-product-' . $mode);
-            $productId = (string)($product['id'] ?? '');
+            ], $testMode, 'sparechange-product-'.$mode);
+            $productId = (string) ($product['id'] ?? '');
 
             if ($productId === '') {
                 throw new GatewayHttpException('PayPal did not return a product.');
@@ -658,9 +663,9 @@ class PayPal extends BaseGateway
                 ]],
             ]],
             'payment_preferences' => ['auto_bill_outstanding' => true, 'payment_failure_threshold' => 3],
-        ], $testMode, 'sparechange-' . md5($key));
+        ], $testMode, 'sparechange-'.md5($key));
 
-        $planId = (string)($plan['id'] ?? '');
+        $planId = (string) ($plan['id'] ?? '');
 
         if ($planId === '') {
             throw new GatewayHttpException('PayPal did not return a plan.');
@@ -674,7 +679,7 @@ class PayPal extends BaseGateway
     /** The PEM at a PayPal certificate URL, fetched once and cached. */
     private function certificate(string $url): string
     {
-        $key = 'cert:' . hash('sha256', $url);
+        $key = 'cert:'.hash('sha256', $url);
 
         if (($cached = $this->cacheGet($key)) !== null) {
             return $cached;
@@ -683,7 +688,7 @@ class PayPal extends BaseGateway
         // The transport follows no redirects, so a 3xx can't move this fetch off PayPal's host.
         $response = $this->transport()->request('GET', $url);
 
-        if ($response->status !== 200 || !str_contains($response->body, 'BEGIN CERTIFICATE')) {
+        if ($response->status !== 200 || ! str_contains($response->body, 'BEGIN CERTIFICATE')) {
             throw new WebhookVerificationException('Could not fetch the PayPal certificate.');
         }
 
@@ -718,42 +723,42 @@ class PayPal extends BaseGateway
         [$id, $secret] = $this->credentials($testMode);
 
         if ($id === '' || $secret === '') {
-            throw new GatewayHttpException('PayPal is not configured for ' . ($testMode ? 'sandbox' : 'live') . ' mode.');
+            throw new GatewayHttpException('PayPal is not configured for '.($testMode ? 'sandbox' : 'live').' mode.');
         }
 
-        $response = $this->transport()->request('POST', $this->base($testMode) . 'v1/oauth2/token', [
+        $response = $this->transport()->request('POST', $this->base($testMode).'v1/oauth2/token', [
             'auth' => [$id, $secret],
             'form' => ['grant_type' => 'client_credentials'],
         ]);
         $data = $response->json();
 
-        if (!$response->isOk() || !isset($data['access_token'])) {
+        if (! $response->isOk() || ! isset($data['access_token'])) {
             throw new GatewayHttpException('PayPal refused the credentials.', $response);
         }
 
-        return $this->_tokens[$mode] = (string)$data['access_token'];
+        return $this->_tokens[$mode] = (string) $data['access_token'];
     }
 
     /** @return array<string,mixed> */
     private function request(string $method, string $path, ?array $json, bool $testMode, ?string $requestId = null): array
     {
         $headers = [
-            'Authorization' => 'Bearer ' . $this->accessToken($testMode),
+            'Authorization' => 'Bearer '.$this->accessToken($testMode),
             'Content-Type' => 'application/json',
             'Prefer' => 'return=representation',
         ];
 
         if ($requestId !== null) {
-            $headers['PayPal-Request-Id'] = 'sparechange-' . $requestId;
+            $headers['PayPal-Request-Id'] = 'sparechange-'.$requestId;
         }
 
         $options = ['headers' => $headers];
 
         if ($json !== null) {
-            $options['body'] = $json === [] ? '{}' : (string)json_encode($json, JSON_UNESCAPED_SLASHES);
+            $options['body'] = $json === [] ? '{}' : (string) json_encode($json, JSON_UNESCAPED_SLASHES);
         }
 
-        $response = $this->transport()->request($method, $this->base($testMode) . $path, $options);
+        $response = $this->transport()->request($method, $this->base($testMode).$path, $options);
 
         return $this->decode($response);
     }
@@ -766,8 +771,8 @@ class PayPal extends BaseGateway
         }
 
         $data = $response->json();
-        $detail = $data['details'][0]['issue'] ?? ($data['name'] ?? 'HTTP ' . $response->status);
+        $detail = $data['details'][0]['issue'] ?? ($data['name'] ?? 'HTTP '.$response->status);
 
-        throw new GatewayHttpException('PayPal: ' . $detail . (isset($data['message']) ? ' — ' . $data['message'] : ''), $response);
+        throw new GatewayHttpException('PayPal: '.$detail.(isset($data['message']) ? ' — '.$data['message'] : ''), $response);
     }
 }

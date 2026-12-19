@@ -9,8 +9,8 @@
 (function () {
   'use strict';
 
-  function $(root, selector) { return root.querySelector(selector); }
-  function $$(root, selector) { return Array.prototype.slice.call(root.querySelectorAll(selector)); }
+  function qs(root, selector) { return root.querySelector(selector); }
+  function qsa(root, selector) { return Array.prototype.slice.call(root.querySelectorAll(selector)); }
 
   function toMinor(value, exponent) {
     var clean = String(value || '').replace(/[,\s]/g, '');
@@ -73,17 +73,17 @@
     var config = {};
     try { config = JSON.parse(form.getAttribute('data-sc-config') || '{}'); } catch (e) { config = {}; }
     var exponent = config.exponent == null ? 2 : config.exponent;
-    var custom = $(form, '[name="customAmount"]');
-    var radios = $$(form, '[name="amount"]');
-    var totalBox = $(form, '[data-sc-total]');
-    var feeBox = $(form, '[data-sc-fee]');
-    var errorBox = $(form, '[data-sc-error]');
-    var submit = $(form, '[type="submit"]');
+    var custom = qs(form, '[name="customAmount"]');
+    var radios = qsa(form, '[name="amount"]');
+    var totalBox = qs(form, '[data-sc-total]');
+    var feeBox = qs(form, '[data-sc-fee]');
+    var errorBox = qs(form, '[data-sc-error]');
+    var submit = qs(form, '[type="submit"]');
 
     function value(name) {
-      var checked = $(form, '[name="' + name + '"]:checked');
+      var checked = qs(form, '[name="' + name + '"]:checked');
       if (checked) { return checked.value; }
-      var field = $(form, 'select[name="' + name + '"], input[type="hidden"][name="' + name + '"]');
+      var field = qs(form, 'select[name="' + name + '"], input[type="hidden"][name="' + name + '"]');
       return field ? field.value : '';
     }
 
@@ -97,7 +97,7 @@
       var gateway = value('gateway');
       var frequency = value('frequency') || 'once';
       var amount = currentAmount();
-      var coverField = $(form, '[name="coverFees"]');
+      var coverField = qs(form, '[name="coverFees"]');
       var cover = config.feeRecovery === 'always' || (coverField && coverField.checked);
       var rate = (config.feeRates || {})[gateway] || [0, 0];
       var fee = cover ? grossUpFee(amount, rate[0], rate[1]) : 0;
@@ -109,25 +109,25 @@
       }
 
       // Only gateways that can take a recurring gift while the gift recurs.
-      $$(form, '[data-sc-gateway]').forEach(function (option) {
+      qsa(form, '[data-sc-gateway]').forEach(function (option) {
         var ok = frequency === 'once' || (config.recurringGateways || []).indexOf(option.getAttribute('data-sc-gateway')) !== -1;
         option.hidden = !ok;
-        var input = $(option, 'input');
+        var input = qs(option, 'input');
         if (input) {
           input.disabled = !ok;
           if (!ok && input.checked) { input.checked = false; }
         }
       });
 
-      var tribute = $(form, '[data-sc-tribute-fields]');
-      var tributeToggle = $(form, '[data-sc-tribute-toggle]');
+      var tribute = qs(form, '[data-sc-tribute-fields]');
+      var tributeToggle = qs(form, '[data-sc-tribute-toggle]');
       if (tribute && tributeToggle) { tribute.hidden = !tributeToggle.checked; }
 
-      var giftAid = $(form, '[data-sc-gift-aid]');
+      var giftAid = qs(form, '[data-sc-gift-aid]');
       if (giftAid) { giftAid.hidden = currency !== 'GBP'; }
 
       if (config.commerce) {
-        var target = $(form, '[name="options[donationAmount]"]');
+        var target = qs(form, '[name="options[donationAmount]"]');
         if (target && amount > 0) { target.value = (amount / Math.pow(10, exponent)).toFixed(exponent); }
       }
     }
@@ -169,9 +169,9 @@
           return null;
         }
         if (data.redirect) { window.location.href = data.redirect; return null; }
-        $$(form, '[data-sc-step="details"]').forEach(function (el) { el.hidden = true; });
+        qsa(form, '[data-sc-step="details"]').forEach(function (el) { el.hidden = true; });
         submit.hidden = true;
-        return mountPaymentElement($(form, '[data-sc-payment-element]'), stripe.publishableKey, data.clientSecret, data.returnUrl, $(form, '[data-sc-confirm]'), errorBox);
+        return mountPaymentElement(qs(form, '[data-sc-payment-element]'), stripe.publishableKey, data.clientSecret, data.returnUrl, qs(form, '[data-sc-confirm]'), errorBox);
       }).catch(function () {
         if (errorBox) { errorBox.textContent = 'Something went wrong. Please try again.'; errorBox.hidden = false; }
         submit.disabled = false;
@@ -196,20 +196,20 @@
 
   function enhancePayPage(box) {
     mountPaymentElement(
-      $(box, '[data-sc-payment-element]'),
+      qs(box, '[data-sc-payment-element]'),
       box.getAttribute('data-sc-key'),
       box.getAttribute('data-sc-secret'),
       box.getAttribute('data-sc-return'),
-      $(box, '[data-sc-confirm]'),
-      $(box, '[data-sc-error]')
+      qs(box, '[data-sc-confirm]'),
+      qs(box, '[data-sc-error]')
     );
   }
 
   function init() {
-    $$(document, 'form[data-sc-form]').forEach(enhanceForm);
-    $$(document, '[data-sc-status]').forEach(pollStatus);
-    $$(document, '[data-sc-pay]').forEach(enhancePayPage);
-    $$(document, '[data-sc-print]').forEach(function (button) {
+    qsa(document, 'form[data-sc-form]').forEach(enhanceForm);
+    qsa(document, '[data-sc-status]').forEach(pollStatus);
+    qsa(document, '[data-sc-pay]').forEach(enhancePayPage);
+    qsa(document, '[data-sc-print]').forEach(function (button) {
       button.addEventListener('click', function () { window.print(); });
     });
   }

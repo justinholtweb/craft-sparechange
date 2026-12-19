@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Sql;
 use DateTime;
 use DateTimeZone;
+use Illuminate\Support\Facades\DB;
+use JustinHoltWeb\SpareChange\Database\Sql;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Support\Signing;
 
 use function CraftCms\Cms\site_url;
+
 /**
  * Annual giving statements (Pro): one page per donor per calendar year, for their tax return.
  *
@@ -26,6 +27,7 @@ use function CraftCms\Cms\site_url;
  * money into another currency.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Statements
@@ -44,7 +46,7 @@ class Statements
             ->donorId($donor->id)
             ->testMode(false)
             ->paymentStatus(DonationStatus::countingValues())
-            ->paidAt(['and', '>= ' . $from->format(DateTime::ATOM), '< ' . $to->format(DateTime::ATOM)])
+            ->paidAt(['and', '>= '.$from->format(DateTime::ATOM), '< '.$to->format(DateTime::ATOM)])
             ->orderBy(['sparechange_donations.paidAt' => SORT_ASC])
             ->all();
 
@@ -59,7 +61,7 @@ class Statements
         return [
             'year' => $year,
             'donations' => $donations,
-            'totals' => array_map(fn(int $minor, string $currency) => ['minor' => $minor, 'formatted' => Money::format($minor, $currency)], $totals, array_keys($totals)),
+            'totals' => array_map(fn (int $minor, string $currency) => ['minor' => $minor, 'formatted' => Money::format($minor, $currency)], $totals, array_keys($totals)),
             'count' => count($donations),
         ];
     }
@@ -75,7 +77,7 @@ class Statements
 
         foreach (Donation::find()->donorId($donor->id)->testMode(false)->paymentStatus(DonationStatus::countingValues())->all() as $donation) {
             if ($donation->paidAt !== null) {
-                $years[(int)(clone $donation->paidAt)->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y')] = true;
+                $years[(int) (clone $donation->paidAt)->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y')] = true;
             }
         }
 
@@ -88,9 +90,9 @@ class Statements
     /** A signed link to a donor's statement for a year. */
     public function statementUrl(Donor $donor, int $year): string
     {
-        $path = trim(Plugin::getInstance()->getSettings()->portalPath, '/') . '/statement/' . $year;
+        $path = trim(Plugin::getInstance()->getSettings()->portalPath, '/').'/statement/'.$year;
 
-        return site_url($path, ['donor' => $donor->id, Receipts::ACCESS_PARAM => $this->accessKey((int)$donor->id, $year)]);
+        return site_url($path, ['donor' => $donor->id, Receipts::ACCESS_PARAM => $this->accessKey((int) $donor->id, $year)]);
     }
 
     public function accessKey(int $donorId, int $year): string
@@ -127,7 +129,7 @@ class Statements
 
         foreach (array_chunk($donorIds, 200) as $chunk) {
             foreach (Donor::find()->id($chunk)->anonymized(false)->all() as $donor) {
-                if (!$donor->email) {
+                if (! $donor->email) {
                     continue;
                 }
 
@@ -137,7 +139,7 @@ class Statements
                     continue;
                 }
 
-                if (!$dryRun) {
+                if (! $dryRun) {
                     Plugin::getInstance()->notifications->statement(
                         $donor,
                         $year,
@@ -163,7 +165,7 @@ class Statements
     {
         $zone = new DateTimeZone(date_default_timezone_get());
         $from = (new DateTime("$year-01-01 00:00:00", $zone))->setTimezone(new DateTimeZone('UTC'));
-        $to = (new DateTime(($year + 1) . '-01-01 00:00:00', $zone))->setTimezone(new DateTimeZone('UTC'));
+        $to = (new DateTime(($year + 1).'-01-01 00:00:00', $zone))->setTimezone(new DateTimeZone('UTC'));
 
         return [$from, $to];
     }

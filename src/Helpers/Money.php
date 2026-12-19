@@ -17,6 +17,7 @@ use NumberFormatter;
  * arithmetic, because `(int)(19.99 * 100)` is `1998`.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Money
@@ -46,7 +47,7 @@ class Money
     {
         $code = strtoupper(trim($code));
 
-        if (!preg_match('/^[A-Z]{3}$/', $code)) {
+        if (! preg_match('/^[A-Z]{3}$/', $code)) {
             throw new InvalidArgumentException("Not a currency code: $code");
         }
 
@@ -56,7 +57,7 @@ class Money
     /** Whether a string is shaped like an ISO 4217 code. */
     public static function isCurrency(mixed $code): bool
     {
-        return is_string($code) && (bool)preg_match('/^[A-Za-z]{3}$/', trim($code));
+        return is_string($code) && (bool) preg_match('/^[A-Za-z]{3}$/', trim($code));
     }
 
     /** How many decimal places the currency's minor unit has. */
@@ -83,7 +84,7 @@ class Money
         $value = str_replace([',', ' ', "\u{00A0}"], '', trim($value));
         $exponent = self::exponent($currency);
 
-        if (!preg_match('/^(-?)(\d+)(?:\.(\d*))?$/', $value, $m)) {
+        if (! preg_match('/^(-?)(\d+)(?:\.(\d*))?$/', $value, $m)) {
             throw new InvalidArgumentException("Not an amount: $value");
         }
 
@@ -93,7 +94,7 @@ class Money
             throw new InvalidArgumentException("Too many decimal places for $currency: $value");
         }
 
-        $digits = ltrim($m[2] . str_pad($fraction, $exponent, '0'), '0');
+        $digits = ltrim($m[2].str_pad($fraction, $exponent, '0'), '0');
 
         if ($digits === '') {
             return 0;
@@ -103,7 +104,7 @@ class Money
             throw new InvalidArgumentException("Amount out of range: $value");
         }
 
-        return ($m[1] === '-' ? -1 : 1) * (int)$digits;
+        return ($m[1] === '-' ? -1 : 1) * (int) $digits;
     }
 
     /**
@@ -114,15 +115,15 @@ class Money
     {
         $exponent = self::exponent($currency);
         $sign = $minor < 0 ? '-' : '';
-        $digits = (string)abs($minor);
+        $digits = (string) abs($minor);
 
         if ($exponent === 0) {
-            return $sign . $digits;
+            return $sign.$digits;
         }
 
         $digits = str_pad($digits, $exponent + 1, '0', STR_PAD_LEFT);
 
-        return $sign . substr($digits, 0, -$exponent) . '.' . substr($digits, -$exponent);
+        return $sign.substr($digits, 0, -$exponent).'.'.substr($digits, -$exponent);
     }
 
     /**
@@ -149,7 +150,7 @@ class Money
 
             return $formatted;
         } catch (\Throwable) {
-            return strtoupper($currency) . ' ' . $decimal;
+            return strtoupper($currency).' '.$decimal;
         }
     }
 
@@ -168,7 +169,7 @@ class Money
 
         $shift = self::exponent($to) - self::exponent($from);
 
-        return (int)round($minor * (float)$rate * (10 ** $shift), 0, PHP_ROUND_HALF_UP);
+        return (int) round($minor * (float) $rate * (10 ** $shift), 0, PHP_ROUND_HALF_UP);
     }
 
     /**

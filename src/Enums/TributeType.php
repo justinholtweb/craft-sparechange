@@ -10,6 +10,7 @@ use function CraftCms\Cms\t;
  * A dedication on a gift (Pro).
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 enum TributeType: string

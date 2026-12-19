@@ -44,7 +44,7 @@ class Receipts
     {
         $settings = Plugin::getInstance()->getSettings();
 
-        return ($testMode ? 'test-' : '') . ($settings->receiptYearly ? $paidAt->format('Y') : 'all');
+        return ($testMode ? 'test-' : '').($settings->receiptYearly ? $paidAt->format('Y') : 'all');
     }
 
     /**
@@ -81,9 +81,9 @@ class Receipts
         $number = (int) DB::table(Tables::RECEIPT_COUNTERS)->where('scope', $scope)->value('counter');
 
         return ($testMode ? 'TEST-' : '')
-            . $settings->receiptPrefix
-            . ($settings->receiptYearly ? $paidAt->format('Y') . '-' : '')
-            . str_pad((string)$number, max(1, $settings->receiptPadding), '0', STR_PAD_LEFT);
+            .$settings->receiptPrefix
+            .($settings->receiptYearly ? $paidAt->format('Y').'-' : '')
+            .str_pad((string) $number, max(1, $settings->receiptPadding), '0', STR_PAD_LEFT);
     }
 
     /** The HMAC that unlocks a donation's receipt page. */
@@ -104,9 +104,9 @@ class Receipts
      */
     public function receiptUrl(Donation $donation, array $params = []): string
     {
-        $path = trim(Plugin::getInstance()->getSettings()->donationPath, '/') . '/' . $donation->reference;
+        $path = trim(Plugin::getInstance()->getSettings()->donationPath, '/').'/'.$donation->reference;
 
-        return site_url($path, [self::ACCESS_PARAM => $this->accessKey((string)$donation->reference)] + $params);
+        return site_url($path, [self::ACCESS_PARAM => $this->accessKey((string) $donation->reference)] + $params);
     }
 
     /** The print-ready receipt. */

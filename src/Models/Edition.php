@@ -21,6 +21,7 @@ namespace JustinHoltWeb\SpareChange\Models;
  * never make money that really arrived disappear.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Edition

@@ -11,12 +11,13 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use JustinHoltWeb\SpareChange\Database\Sql;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
 
 use function CraftCms\Cms\currentUserElement;
 use function CraftCms\Cms\site_url;
+
 /**
  * Who is looking at the donor portal (Pro).
  *
@@ -26,6 +27,7 @@ use function CraftCms\Cms\site_url;
  * reveals whether an address is a donor.
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class Portal
@@ -34,6 +36,7 @@ class Portal
     // =========================================================================
 
     public const SESSION_KEY = 'spare-change.portalDonor';
+
     public const LINK_PARAM = 'sc-key';
 
     // Public Methods
@@ -97,7 +100,7 @@ class Portal
         Sql::insert(Tables::PORTAL_TOKENS, [
             'donorId' => $donor->id,
             'tokenHash' => hash('sha256', $token),
-            'expiresAt' => Sql::date((new DateTime())->modify("+$minutes minutes")),
+            'expiresAt' => Sql::date((new DateTime)->modify("+$minutes minutes")),
         ]);
 
         return $token;
@@ -116,12 +119,12 @@ class Portal
         $row = DB::table(Tables::PORTAL_TOKENS)->where('tokenHash', $hash)->whereNull('usedAt')->first();
         $expires = $row !== null ? DateTimeHelper::toDateTime($row->expiresAt) : false;
 
-        if ($row === null || $expires === false || $expires < new DateTime()) {
+        if ($row === null || $expires === false || $expires < new DateTime) {
             return null;
         }
 
         // Spend it with a conditional update: of two simultaneous clicks, one wins.
-        $spent = Sql::update(Tables::PORTAL_TOKENS, ['usedAt' => Sql::date(new DateTime())], ['id' => (int) $row->id, 'usedAt' => null]);
+        $spent = Sql::update(Tables::PORTAL_TOKENS, ['usedAt' => Sql::date(new DateTime)], ['id' => (int) $row->id, 'usedAt' => null]);
 
         if ($spent !== 1) {
             return null;

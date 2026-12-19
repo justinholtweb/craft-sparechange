@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Http\RespondsWithFlash;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Fields;
 use CraftCms\Cms\Ui\Controls\FieldLayoutDesigner;
 use CraftCms\Cms\Ui\Enums\ControlMode;
@@ -18,6 +18,7 @@ use JustinHoltWeb\SpareChange\Helpers\Templates;
 use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\BuildsScreens;
 use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\RequiresAdminChanges;
 use JustinHoltWeb\SpareChange\Models\Edition;
+use JustinHoltWeb\SpareChange\Models\SettingsUi;
 use JustinHoltWeb\SpareChange\Plugin;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -26,7 +27,7 @@ use function CraftCms\Cms\t;
 
 /**
  * The Settings landing page, the campaign field layout and the webhook log. The plugin settings
- * themselves are on Craft's standard plugin settings screen ({@see \JustinHoltWeb\SpareChange\Models\SettingsUi}).
+ * themselves are on Craft's standard plugin settings screen ({@see SettingsUi}).
  */
 class SettingsController
 {

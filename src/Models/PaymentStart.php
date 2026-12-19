@@ -11,12 +11,13 @@ namespace JustinHoltWeb\SpareChange\Models;
  * Payment Element) is set, or neither for gateways that finish on our own page (offline).
  *
  * @author Justin Holt
+ *
  * @since 5.0.0
  */
 class PaymentStart
 {
     /**
-     * @param array<string,mixed> $clientData Anything else the front-end script needs.
+     * @param  array<string,mixed>  $clientData  Anything else the front-end script needs.
      */
     public function __construct(
         public ?string $redirectUrl = null,
@@ -25,6 +26,5 @@ class PaymentStart
         public ?string $subscriptionRef = null,
         public ?string $customerRef = null,
         public array $clientData = [],
-    ) {
-    }
+    ) {}
 }
