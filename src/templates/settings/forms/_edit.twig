@@ -61,6 +61,7 @@
     {{ forms.lightswitchField({ label: 'Let donors give anonymously'|t('spare-change'), id: 'allowAnonymous', name: 'allowAnonymous', on: f.allowAnonymous }) }}
     {{ forms.lightswitchField({ label: 'Let donors leave a message'|t('spare-change'), id: 'allowComment', name: 'allowComment', on: f.allowComment }) }}
 
+    {% if craft.spareChange.offersPro() %}
     <hr>
     <h2>{{ 'Pro'|t('spare-change') }}</h2>
     {% if not isPro %}<p class="light">{{ 'These take effect with Spare Change Pro.'|t('spare-change') }}</p>{% endif %}
@@ -97,5 +98,6 @@
             label: 'Default fund'|t('spare-change'), id: 'defaultFund', name: 'defaultFund', value: f.defaultFund,
             options: [{ label: 'Unrestricted'|t('spare-change'), value: '' }]|merge(funds|map(fund => { label: fund.name, value: fund.uid })),
         }) }}
+    {% endif %}
     {% endif %}
 {% endblock %}

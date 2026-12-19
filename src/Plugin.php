@@ -92,6 +92,14 @@ class Plugin extends BasePlugin
     public const EDITION_LITE = 'lite';
     public const EDITION_PRO = 'pro';
 
+    /**
+     * Whether Pro is on offer. Off until Pro is approved in the Plugin Store: the Store refuses a
+     * plugin whose `editions()` lists an edition its listing doesn't sell. Until then Spare Change
+     * has one edition, Lite, and every Pro feature stays switched off behind {@see isPro()}. The
+     * test suites turn it on in-process to keep the Pro code covered.
+     */
+    public static bool $offerPro = false;
+
     public const PERMISSION_VIEW_DONATIONS = 'spare-change:viewDonations';
     public const PERMISSION_MANAGE_DONATIONS = 'spare-change:manageDonations';
     public const PERMISSION_REFUND_DONATIONS = 'spare-change:refundDonations';
@@ -117,7 +125,7 @@ class Plugin extends BasePlugin
 
     public static function editions(): array
     {
-        return [self::EDITION_LITE, self::EDITION_PRO];
+        return self::$offerPro ? [self::EDITION_LITE, self::EDITION_PRO] : [self::EDITION_LITE];
     }
 
     public static function config(): array
@@ -172,7 +180,8 @@ class Plugin extends BasePlugin
     /** Whether the Pro feature set is available. Every edition check goes through here. */
     public function isPro(): bool
     {
-        return $this->is(self::EDITION_PRO, '>=');
+        // `is()` throws for an edition `editions()` doesn't list, so ask only while Pro is offered.
+        return self::$offerPro && $this->is(self::EDITION_PRO, '>=');
     }
 
     /** Whether a Pro feature is available, by the name of its {@see Edition} method. */

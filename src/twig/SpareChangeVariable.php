@@ -155,6 +155,12 @@ class SpareChangeVariable
         return Plugin::getInstance()->isPro();
     }
 
+    /** Whether Pro can be bought yet. The control panel hides Pro upsells until it can. */
+    public function offersPro(): bool
+    {
+        return Plugin::$offerPro;
+    }
+
     /** Where the donor portal lives. */
     public function portalUrl(): string
     {

@@ -21,6 +21,12 @@ if (!in_array($edition, ['lite', 'pro'], true)) {
     exit(2);
 }
 
+// Web requests can't see Pro until Plugin::$offerPro is on, so a Pro screen run waits until then.
+if ($edition === 'pro' && !justinholtweb\sparechange\Plugin::$offerPro) {
+    fwrite(STDERR, "Pro isn't offered yet (Plugin::\$offerPro), so the screens can only run on Lite.\n");
+    exit(2);
+}
+
 for ($attempt = 1; $attempt <= 10; $attempt++) {
     try {
         Craft::$app->getPlugins()->switchEdition('spare-change', $edition);

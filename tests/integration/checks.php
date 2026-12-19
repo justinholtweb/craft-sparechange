@@ -26,6 +26,9 @@ $app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
 
 require __DIR__ . '/_fakes.php';
 
+// Pro isn't on sale yet (see Plugin::$offerPro), but its code is covered here.
+justinholtweb\sparechange\Plugin::$offerPro = true;
+
 use craft\db\Query;
 use craft\elements\User;
 use craft\helpers\Db;

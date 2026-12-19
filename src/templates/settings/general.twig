@@ -71,6 +71,7 @@
     }) }}
     {{ forms.textField({ label: 'Close unpaid donations after (hours)'|t('spare-change'), id: 'abandonAfterHours', name: 'settings[abandonAfterHours]', value: settings.abandonAfterHours, type: 'number', min: 1, size: 6, disabled: readOnly }) }}
 
+    {% if craft.spareChange.offersPro() %}
     <hr>
     <h2>{{ 'Edition'|t('spare-change') }}</h2>
     <table class="data sc-feature-table">
@@ -81,6 +82,7 @@
         {% endfor %}
         </tbody>
     </table>
+    {% endif %}
 
     {% if overridden|length %}
         <p class="light">{{ 'Your site overrides these templates: {list}.'|t('spare-change', { list: overridden|join(', ') }) }}</p>
