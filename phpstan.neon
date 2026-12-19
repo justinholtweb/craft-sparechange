@@ -1,12 +1,9 @@
 includes:
-    - vendor/craftcms/phpstan/phpstan.neon
+    - vendor/larastan/larastan/extension.neon
 
 parameters:
-    level: 5
+    level: 6
     paths:
         - src
-    excludePaths:
-        - src/templates
-    # Settings, project config and request data arrive untyped whatever the docblocks say; the
-    # defensive checks on them stay.
-    treatPhpDocTypesAsCertain: false
+        - database
+        - routes

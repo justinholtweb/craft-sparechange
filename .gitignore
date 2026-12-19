@@ -1,7 +1,8 @@
-# Dependencies
-/vendor
-composer.lock
-
-# OS / editor cruft
+/vendor/
+/node_modules/
+/composer.lock
+/.phpunit.cache/
 .DS_Store
-Thumbs.db
+.idea/
+.vscode/
+*.swp

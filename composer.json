@@ -1,7 +1,8 @@
 {
     "name": "justinholtweb/craft-spare-change",
-    "description": "Donations and fundraising for Craft CMS 5 — donation forms, campaigns with goals, a donor ledger, numbered receipts, Stripe, PayPal and offline gifts, recurring giving, tributes, funds, annual statements and peer-to-peer pages.",
+    "description": "Donations and fundraising for Craft CMS 6 — donation forms, campaigns with goals, a donor ledger, numbered receipts, Stripe, PayPal and offline gifts, recurring giving, tributes, funds, annual statements and peer-to-peer pages.",
     "type": "craft-plugin",
+    "version": "6.0.0-beta.1",
     "homepage": "https://justinholt.com/plugins/craft-spare-change",
     "keywords": [
         "craft",
@@ -18,7 +19,7 @@
         "campaigns"
     ],
     "license": "proprietary",
-    "minimum-stability": "dev",
+    "minimum-stability": "beta",
     "prefer-stable": true,
     "authors": [
         {
@@ -27,34 +28,42 @@
         }
     ],
     "require": {
-        "php": "^8.2",
-        "craftcms/cms": "^5.3.0"
+        "php": "^8.5",
+        "craftcms/cms": "^6.0.0-beta.1"
     },
     "require-dev": {
-        "craftcms/commerce": "^5.0",
-        "craftcms/ecs": "dev-main",
-        "craftcms/phpstan": "dev-main",
-        "phpstan/phpstan": "^1.12 || ^2.2"
-    },
-    "suggest": {
-        "craftcms/commerce": "Take donations through a Commerce cart and checkout (Commerce mode)."
+        "larastan/larastan": "^3.13",
+        "laravel/pint": "^1.22",
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^5.0",
+        "pestphp/pest-plugin-laravel": "^5.0",
+        "phpstan/phpstan": "^2.1"
     },
     "autoload": {
         "psr-4": {
-            "justinholtweb\\sparechange\\": "src/"
+            "JustinHoltWeb\\SpareChange\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "JustinHoltWeb\\SpareChange\\Tests\\": "tests/"
         }
     },
     "config": {
         "allow-plugins": {
             "craftcms/plugin-installer": true,
-            "yiisoft/yii2-composer": true
+            "pestphp/pest-plugin": true
+        },
+        "platform": {
+            "php": "8.5"
         },
         "sort-packages": true
     },
     "scripts": {
-        "phpstan": "phpstan analyse --memory-limit=1G",
-        "ecs-check": "ecs check --ansi",
-        "ecs-fix": "ecs check --fix --ansi"
+        "test": "pest",
+        "phpstan": "phpstan analyse --memory-limit=2G",
+        "check-cs": "pint --test",
+        "fix-cs": "pint"
     },
     "support": {
         "issues": "https://github.com/justinholtweb/craft-spare-change/issues",
@@ -68,7 +77,7 @@
         "developerUrl": "https://justinholt.com",
         "documentationUrl": "https://justinholt.com/plugins/craft-spare-change/docs",
         "changelogUrl": "https://raw.githubusercontent.com/justinholtweb/craft-spare-change/main/CHANGELOG.md",
-        "class": "justinholtweb\\sparechange\\Plugin",
+        "class": "JustinHoltWeb\\SpareChange\\Plugin",
         "editions": [
             "lite",
             "pro"
