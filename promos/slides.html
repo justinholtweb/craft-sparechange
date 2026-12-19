@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<!-- handmade: hand-tuned deck -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spare Change — Plugin Store promos</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --charcoal: #0f0f1a;
+    --charcoal-light: #1a1a2e;
+    --charcoal-lighter: #252540;
+    --accent: #667A60;
+    --accent-light: #A9BF9F;
+    --gold: #ffd166;
+    --red: #E8735A;
+    --off-white: #f0f0f5;
+  }
+
+  html { background: #000; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    color: var(--off-white);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- slide shell ---------------------------------------------------- */
+  .slide {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 85% 15%, rgba(102, 122, 96, 0.32) 0%, transparent 40%),
+      radial-gradient(ellipse at 65% 5%,  rgba(169, 191, 159, 0.12) 0%, transparent 35%),
+      radial-gradient(ellipse at 15% 85%, rgba(255, 209, 102, 0.06) 0%, transparent 40%),
+      radial-gradient(ellipse at 35% 95%, rgba(102, 122, 96, 0.16) 0%, transparent 35%),
+      linear-gradient(135deg, #0f0f1a 0%, #121712 30%, #141a14 60%, #0f0f1a 100%);
+  }
+
+  /* Oversized watermark, echoing the app icon */
+  .slide::after {
+    content: '';
+    position: absolute;
+    top: -18%;
+    left: -12%;
+    width: 1180px;
+    height: 1180px;
+    background: url('assets/watermark.svg') no-repeat center / contain;
+    opacity: 0.05;
+    pointer-events: none;
+  }
+
+  /* Hairline along the top edge */
+  .slide::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-light), var(--gold), var(--accent));
+    z-index: 5;
+  }
+
+  .inner {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 118px 130px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* ---- type ------------------------------------------------------------ */
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: rgba(240, 240, 245, 0.62);
+    margin-bottom: 34px;
+  }
+  .eyebrow .rule {
+    width: 58px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent-light);
+  }
+
+  h1, h2 {
+    font-family: 'Jersey 20', sans-serif;
+    font-weight: 400;
+    line-height: 0.9;
+    letter-spacing: 0.005em;
+  }
+
+  /* The site's own gradient text: accent, accent mixed into gold, accent. */
+  .gradient-text {
+    background-image: linear-gradient(100deg, #8FA585 0%, #B9C9A4 30%, #E6D08A 62%, #8FA585 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .lede {
+    font-size: 34px;
+    line-height: 1.5;
+    color: rgba(240, 240, 245, 0.72);
+  }
+
+  .mono {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+
+  /* ---- cover slide ----------------------------------------------------- */
+  .cover .inner { gap: 90px; }
+  .cover .copy { flex: 1 1 auto; }
+  .cover h1 { font-size: 200px; margin-bottom: 26px; white-space: nowrap; }
+  .cover .tagline {
+    font-family: 'Jersey 20', sans-serif;
+    font-size: 60px;
+    line-height: 1.02;
+    color: var(--off-white);
+    margin-bottom: 40px;
+    max-width: 26ch;
+  }
+  .cover .lede { max-width: 32ch; font-size: 30px; }
+
+  .cover .mark {
+    flex: 0 0 auto;
+    width: 440px;
+    height: 440px;
+    filter: drop-shadow(14px 14px 0 rgba(0, 0, 0, 0.35));
+  }
+  .cover .mark img { width: 100%; height: 100%; display: block; }
+
+  .badges { display: flex; gap: 16px; margin-top: 52px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 26px;
+    font-size: 22px;
+    font-weight: 500;
+    color: rgba(240, 240, 245, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 999px;
+  }
+  .badge .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent-light);
+  }
+  .badge.ed .dot { background: var(--gold); }
+
+  /* ---- feature slides -------------------------------------------------- */
+  .feature .inner { align-items: center; }
+  .feature .copy { width: 720px; flex: 0 0 720px; }
+  .feature h2 { font-size: 104px; margin-bottom: 30px; }
+  .feature .lede { max-width: 28ch; font-size: 32px; }
+  .nowrap { white-space: nowrap; }
+  .feature.tight h2 { font-size: 84px; }
+
+  .points {
+    list-style: none;
+    margin-top: 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    font-size: 25px;
+    line-height: 1.4;
+    color: rgba(240, 240, 245, 0.6);
+  }
+  .points li .tick {
+    flex: 0 0 auto;
+    margin-top: 11px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent-light);
+  }
+  /* The li is a flex container, so an inline <span class="mono"> or <em> left loose in the
+     text becomes a sibling flex item and picks up the 16px gap on both sides. Every point
+     keeps its text in one .t. */
+  .points li .t { flex: 1 1 auto; }
+
+  /* Right-hand panel */
+  .panel {
+    position: absolute;
+    top: 50%;
+    left: 900px;
+    right: 130px;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* ---- proof rows (what can mark a gift paid) --------------------------- */
+  .proof {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    padding: 28px 34px;
+    border-radius: 16px;
+    background: rgba(37, 37, 64, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .proof .what { flex: 1 1 auto; }
+  .proof .what b { display: block; font-size: 29px; font-weight: 600; color: var(--off-white); margin-bottom: 6px; }
+  .proof .what span { display: block; font-size: 21px; line-height: 1.4; color: rgba(240, 240, 245, 0.5); }
+  .proof .verdict {
+    flex: 0 0 auto;
+    font-size: 20px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-light);
+  }
+  .proof.yes { border-color: rgba(102, 122, 96, 0.6); background: rgba(102, 122, 96, 0.16); }
+  .proof.no { background: rgba(37, 37, 64, 0.3); border-style: dashed; }
+  .proof.no .what b { color: rgba(240, 240, 245, 0.45); }
+  .proof.no .verdict { color: var(--red); }
+
+  /* ---- receipt sequence ------------------------------------------------- */
+  .seq { display: flex; flex-direction: column; gap: 14px; }
+  .seq-row {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 22px 32px;
+    border-radius: 14px;
+    background: rgba(37, 37, 64, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 22px;
+  }
+  .seq-row .num { flex: 0 0 300px; color: var(--gold); font-size: 23px; white-space: nowrap; }
+  .seq-row .who { flex: 1 1 auto; color: rgba(240, 240, 245, 0.75); white-space: nowrap; }
+  .seq-row .tag {
+    flex: 0 0 auto;
+    font-size: 18px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(240, 240, 245, 0.4);
+  }
+  .seq-row.skip { background: rgba(37, 37, 64, 0.25); border-style: dashed; }
+  .seq-row.skip .num { color: rgba(240, 240, 245, 0.28); }
+  .seq-row.skip .who { color: rgba(240, 240, 245, 0.38); }
+  .seq-row.void .num { text-decoration: line-through; text-decoration-color: rgba(255, 209, 102, 0.6); }
+  .seq-row.void .tag { color: var(--red); }
+  .seq-row.test { background: rgba(37, 37, 64, 0.25); }
+  .seq-row.test .num { color: var(--accent-light); }
+
+  .note {
+    font-size: 23px;
+    line-height: 1.5;
+    color: rgba(240, 240, 245, 0.45);
+    margin-top: 8px;
+  }
+
+  /* ---- Pro grid --------------------------------------------------------- */
+  .places { display: flex; flex-wrap: wrap; gap: 20px; }
+  .place {
+    flex: 1 1 calc(50% - 10px);
+    padding: 30px 32px;
+    border-radius: 18px;
+    background: rgba(37, 37, 64, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .place .where {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--off-white);
+    margin-bottom: 10px;
+  }
+  .place .what { font-size: 21px; line-height: 1.45; color: rgba(240, 240, 245, 0.52); }
+
+  /* ---- code panel ------------------------------------------------------- */
+  .term {
+    position: absolute;
+    top: 50%;
+    left: 900px;
+    right: -60px;
+    transform: translateY(-50%);
+    border-radius: 14px; overflow: hidden; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.08); }
+  .term .chrome {
+    height: 44px;
+    background: #2a2a3e;
+    background-image:
+      radial-gradient(circle at 26px 22px, #ff5f57 6.5px, transparent 7px),
+      radial-gradient(circle at 52px 22px, #ffbd2e 6.5px, transparent 7px),
+      radial-gradient(circle at 78px 22px, #28ca42 6.5px, transparent 7px);
+  }
+  .term .body {
+    background: #12121f;
+    padding: 40px 44px;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 23px;
+    line-height: 1.85;
+    white-space: pre;
+    color: var(--off-white);
+  }
+  .term .c { color: rgba(240, 240, 245, 0.38); }
+  .term .k { color: var(--accent-light); }
+  .term .s { color: var(--gold); }
+
+  /* ---- footer lockup --------------------------------------------------- */
+  .footer {
+    position: absolute;
+    left: 130px;
+    bottom: 62px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 22px;
+    letter-spacing: 0.06em;
+    color: rgba(240, 240, 245, 0.4);
+  }
+  .footer img { width: 40px; height: 40px; border-radius: 9px; }
+  .footer b { color: rgba(240, 240, 245, 0.72); font-weight: 600; }
+
+  /* Only render the requested slide when screenshotting */
+  body.single .slide { display: none; }
+  body.single .slide.active { display: block; }
+
+  /* ---- control-panel screenshot cards -------------------------------
+     Copied from the Awesemo deck. Only --accent and --off-white are relied on. */
+  .slide.cpcard { display: block; }
+  .cpcard .cpc-inner {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 112px 120px 150px;
+    display: flex;
+    align-items: center;
+    gap: 70px;
+  }
+  .cpcard .cpc-copy { width: 620px; flex: 0 0 620px; }
+
+  .cpcard .cpc-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 34px;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent-light);
+  }
+  .cpcard .cpc-eyebrow i {
+    display: block;
+    width: 62px;
+    height: 3px;
+    background: var(--accent-light);
+    border-radius: 2px;
+  }
+
+  .cpcard .cpc-h2 {
+    font-family: 'Jersey 20', 'Inter', sans-serif;
+    font-size: 92px;
+    line-height: 0.94;
+    font-weight: 400;
+    letter-spacing: 0.005em;
+    margin: 0 0 28px;
+    color: var(--off-white, #f0f0f5);
+  }
+
+  .cpcard .cpc-lede {
+    font-size: 30px;
+    line-height: 1.45;
+    color: rgba(240, 240, 245, 0.66);
+    margin: 0;
+  }
+
+  .cpcard .cpc-points { list-style: none; margin: 36px 0 0; padding: 0; }
+  .cpcard .cpc-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    font-size: 24px;
+    line-height: 1.45;
+    color: rgba(240, 240, 245, 0.66);
+    margin-bottom: 14px;
+  }
+  .cpcard .cpc-points li::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    margin-top: 13px;
+    border-radius: 50%;
+    background: var(--accent-light);
+  }
+
+  .cpcard .cpc-panel { flex: 1 1 auto; min-width: 0; }
+
+  .cpcard .cpc-frame {
+    border-radius: 14px;
+    overflow: hidden;
+    background: #e4edf6;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+  .cpcard .cpc-frame.front { background: #fff; }
+  .cpcard .cpc-chrome {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 18px;
+    background: linear-gradient(180deg, #2a2a3d 0%, #21212f 100%);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  }
+  .cpcard .cpc-chrome b { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,0.16); }
+  .cpcard .cpc-chrome b:nth-child(1) { background: #ff5f57; }
+  .cpcard .cpc-chrome b:nth-child(2) { background: #febc2e; }
+  .cpcard .cpc-chrome b:nth-child(3) { background: #28c840; }
+  .cpcard .cpc-chrome em {
+    margin-left: 12px;
+    font-style: normal;
+    font-size: 19px;
+    letter-spacing: 0.02em;
+    color: rgba(240, 240, 245, 0.45);
+  }
+  .cpcard .cpc-frame img { display: block; width: 100%; height: auto; }
+
+  /* A tall capture is anchored to its top — the interesting rows are always first.
+     The fade makes the cut read as "there is more" rather than as a broken edge. */
+  .cpcard .cpc-frame.cpc-clip { position: relative; }
+  .cpcard .cpc-frame.cpc-clip img { object-fit: cover; object-position: top center; height: 640px; }
+  .cpcard .cpc-frame.cpc-clip::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 130px;
+    background: linear-gradient(180deg, rgba(228,237,246,0) 0%, rgba(228,237,246,0.92) 78%, #e4edf6 100%);
+  }
+  .cpcard .cpc-frame.front.cpc-clip::after {
+    background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 78%, #fff 100%);
+  }
+</style>
+</head>
+<body>
+
+<!-- 1 · Cover ============================================================ -->
+<section class="slide cover" data-n="1">
+  <div class="inner">
+    <div class="copy">
+      <div class="eyebrow"><span class="rule"></span> Craft CMS 5 &amp; 6</div>
+      <h1 class="gradient-text">Spare Change</h1>
+      <p class="tagline">Donations and fundraising for Craft CMS</p>
+      <p class="lede">Card gifts, PayPal, cheques and cash from the gala, all in one donor ledger with one
+        receipt sequence.</p>
+      <div class="badges">
+        <span class="badge ed"><span class="dot"></span> Lite &amp; Pro</span>
+        <span class="badge">Stripe · PayPal · Offline</span>
+        <span class="badge">Craft 5.3+ · Craft 6 beta</span>
+      </div>
+    </div>
+    <div class="mark"><img src="assets/icon.svg" alt=""></div>
+  </div>
+</section>
+
+<!-- 2 · One ledger (donations index) ====================================== -->
+<section class="slide cpcard" data-n="2">
+  <div class="cpc-inner">
+    <div class="cpc-copy">
+      <div class="cpc-eyebrow"><i></i> The ledger</div>
+      <h2 class="cpc-h2">Every gift,<br>one ledger</h2>
+      <p class="cpc-lede">However the money arrives, it becomes the same row: same donor, same campaign total,
+        same receipt sequence.</p>
+      <ul class="cpc-points">
+        <li>Stripe Checkout or the Payment Element</li>
+        <li>PayPal</li>
+        <li>Cheques, bank transfers and cash, recorded by staff</li>
+        <li>A donation added to a Commerce cart (Craft 5)</li>
+      </ul>
+    </div>
+    <div class="cpc-panel">
+      <figure class="cpc-frame cpc-clip">
+        <div class="cpc-chrome"><b></b><b></b><b></b><em>Spare Change · Donations</em></div>
+        <img src="shots/spare-change-donations.png" alt="">
+      </figure>
+    </div>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<!-- 3 · Paid means proven ================================================ -->
+<section class="slide feature" data-n="3">
+  <div class="inner">
+    <div class="copy">
+      <div class="eyebrow"><span class="rule"></span> Payment status</div>
+      <h2>Paid means<br>proven</h2>
+      <p class="lede">A donor landing on the <span class="nowrap">thank-you</span> page proves nothing, so it changes nothing.</p>
+      <ul class="points">
+        <li><span class="tick"></span><span class="t">A gateway with no signing secret has its webhooks refused</span></li>
+        <li><span class="tick"></span><span class="t">Test-mode events never touch live donations</span></li>
+        <li><span class="tick"></span><span class="t">Webhook lost? <span class="mono">reconcile</span> asks Stripe and PayPal for you</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="proof yes"><div class="what"><b>A signed webhook</b><span>Stripe’s signature, or PayPal’s own verification, checked first</span></div><span class="verdict">Paid</span></div>
+    <div class="proof yes"><div class="what"><b>An authenticated API answer</b><span>Spare Change asks the gateway itself, with your own key</span></div><span class="verdict">Paid</span></div>
+    <div class="proof yes"><div class="what"><b>A named staff member</b><span>Recording a cheque or cash, with their name on the timeline</span></div><span class="verdict">Paid</span></div>
+    <div class="proof no"><div class="what"><b>The return URL</b><span>Anyone can type it. The page says “confirming” instead.</span></div><span class="verdict">Ignored</span></div>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<!-- 4 · The timeline (donation detail) ==================================== -->
+<section class="slide cpcard" data-n="4">
+  <div class="cpc-inner">
+    <div class="cpc-copy">
+      <div class="cpc-eyebrow"><i></i> In the control panel</div>
+      <h2 class="cpc-h2">Every change<br>has a source</h2>
+      <p class="cpc-lede">Each donation keeps a timeline of what moved it and what proved it: the donor, a
+        webhook, an API check, or a staff member.</p>
+      <ul class="cpc-points">
+        <li>Each charge is recorded once, enforced by the database</li>
+        <li>A wrong amount is held for review, not marked paid</li>
+        <li>Refund and resend the receipt from here</li>
+      </ul>
+    </div>
+    <div class="cpc-panel">
+      <figure class="cpc-frame">
+        <div class="cpc-chrome"><b></b><b></b><b></b><em>Spare Change · Donation</em></div>
+        <img src="shots/spare-change-donation.png" alt="">
+      </figure>
+    </div>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<!-- 5 · Receipt numbers ================================================== -->
+<section class="slide feature" data-n="5">
+  <div class="inner">
+    <div class="copy">
+      <div class="eyebrow"><span class="rule"></span> Receipts</div>
+      <h2>Receipt numbers<br>without gaps</h2>
+      <p class="lede">A number is drawn only when money arrives, so an abandoned checkout never uses one.</p>
+      <ul class="points">
+        <li><span class="tick"></span><span class="t">Receipts by email and as a print-ready page</span></li>
+        <li><span class="tick"></span><span class="t">Annual tax statements, printed or emailed in bulk (Pro)</span></li>
+        <li><span class="tick"></span><span class="t">Amounts in integer minor units: yen and dinars count exactly</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="seq">
+      <div class="seq-row mono"><span class="num">SC-2026-00011</span><span class="who">$2,500.00 · cheque</span><span class="tag">Staff</span></div>
+      <div class="seq-row mono skip"><span class="num">—</span><span class="who">$50.00 · abandoned</span><span class="tag">No number</span></div>
+      <div class="seq-row mono"><span class="num">SC-2026-00012</span><span class="who">$40.00 · PayPal</span><span class="tag">Webhook</span></div>
+      <div class="seq-row mono void"><span class="num">SC-2026-00013</span><span class="who">$200.00 · Stripe, refunded</span><span class="tag">Voided</span></div>
+      <div class="seq-row mono"><span class="num">SC-2026-00014</span><span class="who">$60.00 · Stripe</span><span class="tag">Webhook</span></div>
+      <div class="seq-row mono test"><span class="num">TEST-SC-2026-00007</span><span class="who">$25.00 · test mode</span><span class="tag">Own sequence</span></div>
+    </div>
+    <p class="note">A refunded gift keeps its number and its receipt shows it as voided. Test donations count in
+      their own sequence and are left out of every total.</p>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<!-- 6 · Campaigns (front end) ============================================ -->
+<section class="slide cpcard" data-n="6">
+  <div class="cpc-inner">
+    <div class="cpc-copy">
+      <div class="cpc-eyebrow"><i></i> On your site</div>
+      <h2 class="cpc-h2">Campaigns<br>with goals</h2>
+      <p class="cpc-lede">A goal in money raised, donations or donors, with start and end dates. Each campaign gets a
+        page with a progress bar, the form and a donor wall.</p>
+      <ul class="cpc-points">
+        <li>Works as installed, no build step</li>
+        <li>Override one front-end template at a time</li>
+        <li>Donors can hide their name from the wall</li>
+      </ul>
+    </div>
+    <div class="cpc-panel">
+      <figure class="cpc-frame front cpc-clip">
+        <div class="cpc-chrome"><b></b><b></b><b></b><em>/donate/clean-water</em></div>
+        <img src="shots/spare-change-campaign-page.png" alt="">
+      </figure>
+    </div>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<!-- 7 · Pro ============================================================== -->
+<section class="slide feature tight" data-n="7">
+  <div class="inner">
+    <div class="copy">
+      <div class="eyebrow"><span class="rule"></span> Pro edition</div>
+      <h2>Lite takes the gifts.<br>Pro runs the<br>programme.</h2>
+      <p class="lede">Recurring gifts run on the gateway’s own schedule. Spare Change never charges a card from a
+        cron job.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="places">
+      <div class="place">
+        <div class="where">Recurring giving</div>
+        <div class="what">Weekly to yearly, through Stripe and PayPal subscriptions. Each renewal is recorded from its webhook.</div>
+      </div>
+      <div class="place">
+        <div class="where">Donor portal</div>
+        <div class="what">Donors see their history, download receipts and cancel their own recurring gifts.</div>
+      </div>
+      <div class="place">
+        <div class="where">Tributes &amp; funds</div>
+        <div class="what">Give in honour or in memory with an e-card, and pick the fund a gift supports.</div>
+      </div>
+      <div class="place">
+        <div class="where">Fee recovery</div>
+        <div class="what">Donors can cover the processing fee. Goals count the gift without it.</div>
+      </div>
+      <div class="place">
+        <div class="where">Peer-to-peer</div>
+        <div class="what">Supporters start their own fundraiser page under a campaign, with approval if you want it.</div>
+      </div>
+      <div class="place">
+        <div class="where">Reports</div>
+        <div class="what">By period, campaign, fund, gateway and retention. Gift Aid export and multi-currency.</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<!-- 8 · Craft-native ===================================================== -->
+<section class="slide feature" data-n="8">
+  <div class="inner">
+    <div class="copy">
+      <div class="eyebrow"><span class="rule"></span> Built for Craft</div>
+      <h2>Elements,<br>not a silo</h2>
+      <p class="lede">Campaigns, donations and donors are Craft elements, so field layouts, search, element
+        indexes, the exporter and permissions come from Craft.</p>
+      <ul class="points">
+        <li><span class="tick"></span><span class="t">A Twig API for building your own pages</span></li>
+        <li><span class="tick"></span><span class="t">Deleting a Craft user anonymizes their donor record and keeps the books</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="term">
+    <div class="chrome"></div>
+<div class="body"><span class="k">{% set</span> campaign = craft.spareChange.campaign(<span class="s">'clean-water'</span>) <span class="k">%}</span>
+&lt;h1&gt;<span class="k">{{</span> campaign.title <span class="k">}}</span>&lt;/h1&gt;
+<span class="k">{{</span> craft.spareChange.progress(campaign) <span class="k">}}</span>
+<span class="k">{{</span> craft.spareChange.donationForm(null, {
+    campaign: campaign,
+}) <span class="k">}}</span>
+
+<span class="c">{# The donor wall: names (or "Anonymous") and dates #}</span>
+<span class="k">{% for</span> gift <span class="k">in</span> craft.spareChange.donorWall(campaign, <span class="s">12</span>) <span class="k">%}</span>
+    <span class="k">{{</span> gift.publicName <span class="k">}}</span> · <span class="k">{{</span> gift.paidAt|date(<span class="s">'short'</span>) <span class="k">}}</span>
+<span class="k">{% endfor %}</span></div>
+  </div>
+  <div class="footer"><img src="assets/icon.svg" alt=""> <b>Spare Change</b> &nbsp;·&nbsp; justinholt.com/plugins/craft-spare-change</div>
+</section>
+
+<script>
+  var n = new URLSearchParams(location.search).get('s');
+  if (n) {
+    document.body.classList.add('single');
+    var el = document.querySelector('.slide[data-n="' + n + '"]');
+    if (el) el.classList.add('active');
+  }
+</script>
+</body>
+</html>
