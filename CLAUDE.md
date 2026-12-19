@@ -1,104 +1,91 @@
-# Spare Change — Craft CMS 5 Plugin
+# Spare Change — Craft CMS 6 (branch `6.0.0`)
 
-## Project Overview
+Donations and fundraising for Craft CMS, the Craft answer to GiveWP. Lite + Pro. This branch is the
+native Craft 6 port: **Laravel only — no `craftcms/yii2-adapter`, no `yiisoft/yii2`, no
+`craft\`/`yii\` namespaces, no `Craft::`.** `bin/port-check craft-spare-change` in
+`~/Sites/plugin-testing-craft6` enforces it. Craft 5 is `main` (5.x) in `~/Sites/craft-spare-change`;
+this branch is the worktree `~/Sites/craft6-ports/craft-spare-change`. Fixes that apply to both go on
+`main` first. `docs/plan.md` has the positioning and the load-bearing decisions.
 
-Donations and fundraising for Craft CMS 5, the Craft answer to GiveWP. Distributed as
-`justinholtweb/craft-spare-change`, handle `spare-change`, namespace `justinholtweb\sparechange`.
-Lite + Pro. `docs/plan.md` has the positioning, the load-bearing decisions and the edition line;
-read it before changing anything structural.
+- **Package** `justinholtweb/craft-spare-change` 6.0.0-beta.1 · **Namespace** `JustinHoltWeb\SpareChange`
+  · **Handle** `spare-change` · **Class** `JustinHoltWeb\SpareChange\Plugin`
+- **Craft** `^6.0.0-beta.1` · **PHP** `^8.5` · no other runtime dependencies (Guzzle comes with Laravel)
+- **Schema** 6.0.0 (tables unchanged from 5.x) · `$minVersionRequired = '5.0.0'`
+- **Commerce mode is out** until Commerce 6 is tagged. The `commerce*` columns and `PaymentMode::Commerce`
+  stay so 5.x data loads; a Commerce-mode form shows a notice.
+- Porting plan, cookbook and harness: `~/Sites/plugin-testing-craft6/{PLAN.md,porting/COOKBOOK.md}`
 
-## Tech Stack
+## Layout
 
-- PHP 8.2+, Craft CMS 5.3+, no build step. The front end is one plain script and one stylesheet;
-  Stripe.js is loaded from js.stripe.com only when the Payment Element is used.
-- No payment SDKs. Stripe and PayPal are spoken to over HTTP through
-  `gateways/http/TransportInterface` (Guzzle in production, `FakeTransport` in the tests).
-- Commerce is a soft dependency (`services/CommerceBridge`), detected at runtime; its classes are
-  only referenced inside handlers that run after the check. It's in `require-dev` for phpstan.
+```
+src/
+├── Plugin.php            # services as container singletons + __get for 5.x's ->ledger etc.; permissions, nav, settingsUi(), events
+├── Console/Commands/     # spare-change:donations:reconcile|recompute, donors:anonymize, statements:send, webhooks:list|retry (5.x names aliased)
+├── Database/             # Tables (names), Sql (insert/update that stamp dateCreated/dateUpdated/uid; update() returns rows changed)
+├── Elements/             # Campaign, Donation, Donor + Queries/ + Validation/ (Laravel rulesets)
+├── Enums/ Events/ Gateways/ (Stripe, PayPal, Offline, Http/TransportInterface) Helpers/ Jobs/ Models/
+├── Http/Controllers/     # public: Donate, Front, Webhooks, Portal, Fundraisers · CP: Overview, Donations, Donors, Campaigns, Subscriptions, Reports, Settings, Forms, Funds
+├── Services/             # Ledger (the only code that changes payment state), Receipts, Webhooks, Donors, …
+├── Support/              # Signing (donor links: APP_KEY + app.previous_keys), Random
+└── Twig/SpareChangeVariable.php   # craft.spareChange (macro) and the `spareChange` global
+routes/{actions,web,cp}.php · database/migrations/{Install.php, 2026_12_19_…_upgrade_to_craft_6.php}
+resources/{site (front templates, root `_spare-change`), templates (CP partials), public (form JS/CSS), js, css, icon.svg}
+lang/en/spare-change.php · tests/ (Pest on PluginTestCase, in-memory SQLite)
+```
 
-## The load-bearing rules
+## The load-bearing rules (unchanged from 5.x)
 
-1. **Money is `int` minor units + a `char(3)` currency.** `helpers/Money` converts without floats.
-   Never divide by 100 anywhere — JPY has no minor unit, KWD has three.
-2. **Only `services/Ledger` changes a donation's payment state.** Gateways normalise what they
-   proved into `models/GatewayEvent`s. The element save writes ledger columns on *insert only*
-   (`Donation::PROFILE_COLUMNS` on update) — otherwise a CP save could race a webhook and revert a
-   payment.
-3. **Idempotency is enforced by the database**: unique `(gateway, eventId)` on webhooks, unique
-   `(gateway, transactionRef)` on donations, conditional `UPDATE … WHERE paymentStatus IN (…)` for
-   every transition, a claim `UPDATE` that bumps `attempts` (MySQL reports no-op updates as 0
-   rows). Only the request that changed the row draws the receipt number and sends email.
-4. **"Verified" = signed webhook, authenticated API response, or a named staff member.** Never the
-   return URL. `completeReturn()` only ever looks up the object stored on the donation
-   (`paymentRef`) and checks its metadata names this donation.
-5. **Test events never touch live donations** (`Ledger::sameMode`). Stripe's mode is decided by
-   *which secret* verified the delivery; PayPal's by which webhook id did.
-6. **Recurring = the gateway's schedule.** Renewals are inserted from `invoice.paid` /
-   `PAYMENT.SALE.COMPLETED`; the first payment pays the initial donation. Cancelled/expired are
-   terminal. Renewals are recorded even after a downgrade to Lite.
-7. **Receipt numbers are drawn inside the pending→paid transaction**, from a counter row
-   (`ensureCounter()` runs *before* the transaction so a creation race can't abort it on Postgres).
-8. **Donors are created on payment, never on intent**; a guest gift can't overwrite a donor's name
-   or address; a user is linked only when their account email matches.
-9. **PII follows user deletion**: soft delete → `erasureRequestedAt`; hard delete → anonymize in
-   `EVENT_BEFORE_DELETE_ELEMENT` (a hard delete nulls the FK before any after-event); GC purge
-   (no events) → `Donors::collectGarbage()` finds marked donors whose `userId` was nulled.
-10. **Forms and funds are project config** (no mirror tables — donations store uids). Campaigns,
-   donations and donors are elements. `Forms::register()` / `Funds::register()` define them in
-   code for a request (modules, and the test suite — a project-config write takes the
-   harness-wide lock for the rest of the process).
+1. **Money is `int` minor units + a `char(3)` currency.** `Helpers/Money` converts without floats. Never
+   divide by 100 — in PHP or in Twig (`craft.spareChange.decimal()`).
+2. **Only `Services/Ledger` changes a donation's payment state.** The element save writes ledger columns
+   on insert only (`Donation::PROFILE_COLUMNS` on update), and `setAttributesFromRequest()` allowlists
+   what a request may set on every element.
+3. **Idempotency is the database's**: unique `(gateway, eventId)`, `(gateway, transactionRef)`,
+   conditional `UPDATE … WHERE paymentStatus IN (…)` through `Sql::update()` (returns rows changed), a
+   claim that bumps `attempts`. Unique violations are `UniqueConstraintViolationException`.
+4. **Verified = signed webhook, authenticated API response, or a named staff member.** Never the return URL.
+5. **Test events never touch live donations** (`Ledger::sameMode`).
+6. **Recurring = the gateway's schedule.** Cancelled/expired are terminal; renewals recorded after a downgrade.
+7. **Receipt numbers are drawn inside the pending→paid transaction** (`ensureCounter()` before it).
+8. **Donors are created on payment**; a guest gift can't overwrite a donor; users linked only on matching email.
+9. **PII follows user deletion** (`ElementDeleting` before delete; GC sweep for purges).
+10. **Forms and funds are project config.**
 
-## PayPal webhook verification (security-reviewed)
+## Craft 6 traps found in this port
 
-Default mode `api`: POST to `/v1/notifications/verify-webhook-signature` with our credentials and
-webhook id; only `SUCCESS` passes; PayPal unreachable → 503 (retried), never accepted. Mode
-`certificate`: cert URL must be https on an exact PayPal API host (checked in both modes, before
-anything else), fetched by a transport that **never follows redirects**, must chain to a trusted
-CA (`PayPalSignature::assertChain`, system bundle; `PayPal::$caFile` is code-only for tests) and
-carry CN `messageverificationcerts.paypal.com`.
-
-## Traps found while building this
-
-- **PayPal appends `?token=` to the return URL** and Craft 5.9+ 400s an unknown token before any
-  controller runs. `Plugin::rescuePayPalReturnToken()` renames it on our return URL (`sc=1`) only,
-  Dispatch-style. screens.php proves both halves.
-- **`status` is Element's** — the donation column is `paymentStatus`; `DonationQuery` maps
-  `status()` to it and defaults to `status(null)`.
-- **A console option named `$id` is a compile fatal** (`yii\base\Controller::$id`); found by the
-  class walk in checks.php. It's `--webhook`.
-- **`|pad` and `|max` aren't Twig filters** (`max()` is a function) — compile fine, 500 at render.
-- **A title-bearing custom element needs `TitleField` registered as a native layout field**
-  (`FieldLayout::EVENT_DEFINE_NATIVE_FIELDS`), or the editor has no title input.
-- **Rendering `csrfInput()` from a console script fails** (console Response has no
-  `setNoCacheHeaders()`), so form markup is asserted over HTTP in screens.php.
-- **No inline `style=` in CP templates** — progress bars in the CP are `<progress class="sc-meter">`.
-- **Commerce's Donation purchasable can be missing** (the harness had none); checks.php creates one
-  for the run and deletes it.
+- **`$user->can('x', $element)` calls the element's `canX()`.** An override that calls `parent::canSave()`
+  recurses until memory runs out. Element `can*()` overrides check permissions only.
+- **PHP class names are case-insensitive**, so a helper named `Db` collides with Laravel's `DB` facade
+  in any file that imports both. Ours is `Database\Sql`.
+- **macOS paths are case-insensitive too**: `rm -rf src/elements` deletes `src/Elements`. Move with two
+  `git mv` steps and never `rm` a lowercase twin.
+- **Ui node uids must be unique across a whole Ui** (a `Tab` and a `Heading` both `sc-privacy` 500s).
+- **`routes/actions.php` is public** (registered under the site action prefix too). CP endpoints live in
+  `routes/cp.php`; every group checks `can:accessPlugin-spare-change` plus its 5.x permission.
+- **`env()` returns null once config is cached** — read keys through `config()`.
+- **`afterInstall()` runs inside the install transaction**; a project-config write there can hit
+  `StaleResourceException` on a busy harness, so the starter form is best-effort.
+- **No `craft.app` in Craft 6 templates.** Flash is `session('success'|'notice'|'error')`, globals are
+  `currentSite`, `siteName`, `currentUser`.
+- **Unknown `?token=` passes in Craft 6** (5.x 400'd), so PayPal's return token arrives as `token`.
 
 ## Testing
 
-No local PHP; everything runs in the plugin-testing container.
-
 ```sh
-docker exec -w /var/www/html ddev-plugin-testing-web php /var/www/craft-spare-change/tests/integration/checks.php   # 223
-docker exec -w /var/www/html ddev-plugin-testing-web php /var/www/craft-spare-change/tests/integration/_edition.php pro
-docker exec -w /var/www/html ddev-plugin-testing-web php /var/www/craft-spare-change/tests/integration/screens.php  # 52 Pro / 50 Lite
-docker exec -w /var/www/html ddev-plugin-testing-web php /var/www/craft-spare-change/tests/integration/_edition.php lite
-docker exec -w /sites/craft-spare-change ddev-phpstan-runner-web php vendor/bin/phpstan analyse --memory-limit=2G
-docker exec -w /sites/craft-spare-change ddev-phpstan-runner-web php vendor/bin/ecs check
+# unit + feature (in-memory SQLite, never the shared harness DB)
+docker exec -w /var/www/ports/craft-spare-change ddev-plugin-testing-craft6-web vendor/bin/pest
+docker exec -w /var/www/ports/craft-spare-change ddev-plugin-testing-craft6-web vendor/bin/pint --test
+docker exec -w /var/www/ports/craft-spare-change ddev-plugin-testing-craft6-web php -d memory_limit=3G vendor/bin/phpstan analyse
+~/Sites/plugin-testing-craft6/bin/port-check craft-spare-change
 ```
 
-`checks.php` never touches the network: gateways get a `FakeTransport`, webhooks are real payload
-shapes signed with test secrets (a throwaway CA + PayPal-named leaf is minted per run). Settings,
-edition, forms and funds are in memory. Everything is `chk`-prefixed, swept first and last;
-receipt counters are snapshotted and restored. Don't run the queue; nothing is mailed
-(`sendReceipts` off, `queueEmails` off).
+The plugin is wired into the Craft 6 harness (https://plugin-testing-craft6.ddev.site) as a path repo.
+`bin/cp-session` gives a logged-in cookie jar for CP checks over HTTP. The harness is shared with other
+ports: delete test data you create, and don't run the queue.
 
 ## Conventions
 
-- `Craft::t('spare-change', …)`; regenerate `src/translations/en/spare-change.php` from the
-  sources when strings change.
-- Front-end templates live in `src/templates/_front/` and are overridden by copying one file to
-  `templates/spare-change/_front/` (`helpers/Templates`).
-- CP secondary actions are `data-sc-action` buttons posted by `web/assets/cp/dist/cp.js`, never
-  nested forms.
+- `t('…', category: 'spare-change')`; regenerate `lang/en/spare-change.php` from the sources when strings change.
+- CP secondary actions are `data-sc-action` buttons (full CP URLs) posted by `resources/js/cp.js` with fetch
+  + `X-XSRF-TOKEN`; the server answers JSON through `RespondsWithFlash`.
+- Bespoke CP screens are `CpScreenResponse` + a Twig partial; editable config screens are Ui (`->ui()`).

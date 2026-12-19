@@ -1,5 +1,32 @@
 # Release Notes for Spare Change
 
+## 6.0.0-beta.1 - 2026-12-19
+
+Spare Change for Craft CMS 6, rebuilt as a native Craft 6 plugin. It runs on Laravel and has no
+dependency on the Yii 2 adapter. Craft 6 is in beta, and so is this release. Update to Spare Change
+5.0.0 or later before upgrading Craft, and see [the upgrade guide](UPGRADING.md).
+
+### Changed
+
+- Requires Craft CMS 6.0.0-beta.1 or later and PHP 8.5 or later.
+- The general, gateway, receipt, email and privacy settings are tabs on Craft's standard plugin settings screen. Forms, funds, the campaign field layout and the webhook log stay under **Spare Change → Settings**.
+- Campaigns open in Craft's own element editor. The donations, donors and campaigns lists are Craft's element index.
+- Front-end template overrides go in `templates/_spare-change/`. Overrides in Spare Change 5's `templates/spare-change/_front/` still win.
+- Spare Change's events are Laravel event classes: `DonationPaid`, `DonationRefunded`, `DonationFailed`, `DonationStarting` and `GatewayTypesResolving`.
+- Console commands are Artisan commands (`spare-change:donations:reconcile` and so on). The 5.x names still work.
+- Donor links are signed with `APP_KEY`. Links signed by Spare Change 5 still open when the old key is in `APP_PREVIOUS_KEYS`.
+- The per-IP rate limit and the portal-link throttle are atomic, so simultaneous requests can't slip past them.
+- Signing in to the donor portal with an emailed link starts a new session.
+
+### Removed
+
+- Commerce mode, until Craft Commerce 6 is released. Donations recorded through Commerce stay in the ledger, and a form set to Commerce mode shows a notice instead of taking gifts.
+- The PayPal return-token workaround, which Craft 6 doesn't need.
+
+### Security
+
+- The element editor sets only what a person may edit: a campaign's totals, parent and owner, a donation's payment state and amounts, and a donor's account link and totals can't be set from a request.
+
 ## 5.0.0 - Unreleased
 
 ### Added

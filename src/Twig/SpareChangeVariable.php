@@ -153,6 +153,12 @@ class SpareChangeVariable
         return Money::toDecimal($minor, $currency ?? Plugin::getInstance()->getSettings()->getBaseCurrency());
     }
 
+    /** A freshly signed render time for the form's `sc-ts` field, for a hand-built form. */
+    public function timestamp(): string
+    {
+        return Plugin::getInstance()->spam->timestampValue();
+    }
+
     /** A donation's printable receipt. */
     public function printUrl(Donation $donation): string
     {

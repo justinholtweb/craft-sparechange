@@ -9,20 +9,20 @@ All settings live under **Spare Change → Settings** and are stored in project 
 
 ## Donation forms
 
-**Settings → Donation forms.** A form decides what a donor can choose:
+**Spare Change → Settings → Donation forms.** A form decides what a donor can choose:
 
 - **Suggested amounts**, plus an optional custom amount with a minimum and maximum. The server checks every gift against these, whatever the request says.
 - **Currency.** In Pro you can also list other currencies, as long as each one has an exchange rate (see below).
 - **Gateways.** Leave them all unticked to offer every enabled gateway.
 - **Donor details**: address, phone, anonymous giving and a message.
 - **Pro**: frequencies (one time, weekly, monthly, quarterly, yearly), fee recovery (off, donor chooses, always), tributes, Gift Aid and funds.
-- **Payment mode**: Spare Change's gateways, or Commerce's cart and checkout when Commerce is installed.
+- **Commerce mode** isn't in the Craft 6 beta. A form that used it shows a notice until it returns with Craft Commerce 6.
 
 Render a form anywhere with `{{ craft.spareChange.donationForm('handle') }}`. A campaign page uses the campaign's own form, or the first form if it has none.
 
 ## Funds (Pro)
 
-**Settings → Funds.** These are designations a donor can direct a gift to, such as "General", "Scholarships" or "Building fund". Offer them per form and set a default. Donations remember the fund's uid, so a fund you delete later still shows up in old reports, as "Deleted fund".
+**Spare Change → Settings → Funds.** These are designations a donor can direct a gift to, such as "General", "Scholarships" or "Building fund". Offer them per form and set a default. Donations remember the fund's uid, so a fund you delete later still shows up in old reports, as "Deleted fund".
 
 ## Campaigns
 
@@ -30,14 +30,14 @@ Campaigns are elements, so you manage them under **Spare Change → Campaigns** 
 
 - **Goal**: an amount raised, a number of donations, or a number of donors.
 - **Dates**: before the start date the campaign shows as *Upcoming*; after the end date it is *Ended* and takes no more gifts.
-- **Fields**: **Settings → Campaign fields** sets the field layout, for things like a hero image or a long description.
+- **Fields**: **Spare Change → Settings → Campaign fields** sets the field layout, for things like a hero image or a long description.
 - **Peer-to-peer (Pro)**: switch on *Supporters can start fundraiser pages*. Supporters must be signed in. Their pages are child campaigns, and what they raise counts towards the parent as well.
 
-URI formats (`donate/{slug}`, `fundraise/{slug}`) and the campaign template are set in **Settings → General**.
+URI formats (`donate/{slug}`, `fundraise/{slug}`) and the campaign template are set in **Settings → Plugins → Spare Change → General**.
 
 ## Receipts and email
 
-**Settings → Receipts & email.**
+**Settings → Plugins → Spare Change → Receipts and email.**
 
 | Setting | Default | |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ There is also a hidden honeypot field. Every refusal shows the same message, so 
 
 ## Multi-currency (Pro)
 
-**Settings → General → Exchange rates.** For each currency, enter how many units of your base currency one unit is worth. Goals and reports count every gift in the base currency, converted at the rate in force when the gift was made. That rate is stored on the donation.
+**Settings → Plugins → Spare Change → General → Exchange rates.** For each currency, enter how many units of your base currency one unit is worth. Goals and reports count every gift in the base currency, converted at the rate in force when the gift was made. That rate is stored on the donation.
 
 ## Privacy
 

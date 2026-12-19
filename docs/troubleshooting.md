@@ -26,11 +26,7 @@ PayPal's verification API couldn't be reached. PayPal retries the delivery. If i
 
 ## A donation is stuck on "pending"
 
-Open it and press **Check with the gateway**. If that settles it, your webhook isn't arriving: compare the endpoint URL and events with **Settings → Gateways**, and look at **Settings → Webhook log**. Card donations nobody finished are closed as *abandoned* after 48 hours.
-
-## "Invalid token" after returning from PayPal
-
-Something on the site is changing the return URL. Spare Change only renames PayPal's `token` on its own thank-you URL (which carries `sc=1`).
+Open it and press **Check with the gateway**. If that settles it, your webhook isn't arriving: compare the endpoint URL and events with **Settings → Plugins → Spare Change → Gateways**, and look at **Spare Change → Settings → Webhook log**. Card donations nobody finished are closed as *abandoned* after 48 hours.
 
 ## The receipt sequence has a gap
 
@@ -38,4 +34,4 @@ Numbers are only drawn for paid gifts, so pending, failed and abandoned donation
 
 ## Totals look wrong
 
-Run `php craft spare-change/donations/recompute`. Totals are always recalculated from the ledger, never incremented, so this is always safe.
+Run `php artisan spare-change:donations:recompute`. Totals are always recalculated from the ledger, never incremented, so this is always safe.

@@ -7,6 +7,8 @@ summary: Common questions about Commerce mode, PDFs, test mode, multiple currenc
 
 ## Should I use Commerce mode?
 
+Commerce mode isn't in the Craft 6 beta. It returns once Craft Commerce 6 is released; until then it is a Spare Change 5 (Craft 5) feature.
+
 Use it if donations should go through the same cart as your shop, for example "add a donation to your order". Commerce's own donation item goes into the cart with the campaign, form and fund as line item options. Those options are validated as cart rules, and each paid donation line becomes a row in Spare Change's ledger, with a receipt number, donor and campaign total. Recurring gifts and fee recovery need Spare Change's own gateways, because Commerce has its own subscription and fee systems.
 
 Commerce's donation item is switched off by default. Enable it in Commerce → Store Settings → Donations.

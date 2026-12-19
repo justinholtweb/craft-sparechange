@@ -17,7 +17,7 @@ The donor's browser returning to the thank-you page proves nothing. The page say
 
 ## Credentials
 
-Enter every key as an environment variable, for example `$STRIPE_SECRET_KEY`, so live keys never end up in project config. **Test mode** (Settings → General) switches every gateway to its test or sandbox keys. Test donations are flagged, use a separate `TEST-` receipt sequence and are left out of every total. Test mode can also be an environment variable:
+Enter every key as an environment variable, for example `$STRIPE_SECRET_KEY`, so live keys never end up in project config. **Test mode** (Settings → Plugins → Spare Change → General) switches every gateway to its test or sandbox keys. Test donations are flagged, use a separate `TEST-` receipt sequence and are left out of every total. Test mode can also be an environment variable:
 
 ```
 SPARE_CHANGE_TEST_MODE=true
@@ -66,7 +66,7 @@ with `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.PENDING`, `PAYMENT.CAPTURE.DE
 
 Either way, a delivery that names a certificate anywhere other than PayPal is refused straight away.
 
-**The return URL.** PayPal adds `?token=<order id>` when it sends the donor back, and since Craft 5.9 an unknown `token` is rejected with a 400. Spare Change renames it, but only on its own return URL and only for a value shaped like a PayPal ID, so you don't need to change anything.
+**The return URL.** PayPal adds `?token=<order id>` when it sends the donor back. Craft 6 lets an unknown `token` through, and Spare Change only ever captures the order stored on the donation, whatever the URL says.
 
 ## Offline
 
@@ -80,14 +80,17 @@ Gifts that arrive with no pledge at all, such as cash at an event, go in through
 - Every change of status is a conditional `UPDATE`, so only one request can mark a donation paid, and only that request draws the receipt number and sends the receipt.
 - Every charge is recorded once, keyed on `(gateway, transactionRef)`. A renewal reported by two different events is inserted once.
 - An event whose amount or currency doesn't match the donation is flagged for review, and the donation is not marked paid.
-- A delivery that fails while it is being processed is logged as failed and answered with a 500, so the gateway retries it. You can also retry it from **Settings → Webhook log** or with `php craft spare-change/webhooks/retry`.
+- A delivery that fails while it is being processed is logged as failed and answered with a 500, so the gateway retries it. You can also retry it from **Spare Change → Settings → Webhook log** or with `php artisan spare-change:webhooks:retry`.
 
 ## Adding a gateway
 
-Implement `justinholtweb\sparechange\gateways\GatewayInterface` (extending `BaseGateway` saves most of the work) and register it:
+Implement `JustinHoltWeb\SpareChange\Gateways\GatewayInterface` (extending `BaseGateway` saves most of the work) and register it, in a module's or plugin's `boot()`:
 
 ```php
-Event::on(Gateways::class, Gateways::EVENT_REGISTER_GATEWAY_TYPES, function(RegisterGatewaysEvent $e) {
+use Illuminate\Support\Facades\Event;
+use JustinHoltWeb\SpareChange\Events\GatewayTypesResolving;
+
+Event::listen(GatewayTypesResolving::class, function (GatewayTypesResolving $e) {
     $e->gateways[] = new MyGateway();
 });
 ```

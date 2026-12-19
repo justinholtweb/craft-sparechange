@@ -33,7 +33,7 @@ Set **When a donor's user account is deleted** to *Just unlink it* if you'd rath
 From a donor's page (with the *Anonymize donors* permission), or for donors who never had an account:
 
 ```sh
-php craft spare-change/donors/anonymize donor@example.com
+php artisan spare-change:donors:anonymize donor@example.com
 ```
 
 This removes name, email, phone and address from the donor and from every one of their donations, along with comments, tribute recipient details, IP hashes and any outstanding portal links. The search index is rebuilt for those records.

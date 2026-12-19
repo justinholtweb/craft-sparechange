@@ -10,10 +10,10 @@ summary: Overriding the built-in pages, the craft.spareChange API, building your
 Spare Change ships with working pages: the campaign page, the donation form, the thank-you and receipt pages, the donor portal, the annual statement and the start-a-fundraiser page. To change one, copy it from
 
 ```
-vendor/justinholtweb/craft-spare-change/src/templates/_front/
+vendor/justinholtweb/craft-spare-change/resources/site/
 ```
 
-to `templates/spare-change/_front/` and edit your copy. A file there takes over from the plugin's own. Every other page carries on using the plugin's version.
+to `templates/_spare-change/` and edit your copy. A file there takes over from the plugin's own. Every other page carries on using the plugin's version. (Overrides in Spare Change 5's `templates/spare-change/_front/` still work.) In your copy, extend and include the others with `craft.spareChange.template('_layout')`, so an override is used wherever there is one.
 
 | Template | Page |
 | --- | --- |
@@ -28,7 +28,7 @@ to `templates/spare-change/_front/` and edit your copy. A file there takes over 
 | `statement.twig` | Annual statement (Pro) |
 | `fundraiser.twig` | Start or edit a fundraiser page (Pro) |
 
-Settings → General lists the templates your site currently overrides.
+**Spare Change → Settings** lists the templates your site currently overrides.
 
 ## craft.spareChange
 
@@ -81,7 +81,7 @@ Post to `spare-change/donate/start` with `{{ csrfInput() }}`:
 | `phone`, `address[line1\|city\|postalCode\|country]` | When the form asks for them |
 | `anonymous`, `comment` | |
 | `coverFees`, `fund`, `tribute[type\|name\|recipientName\|recipientEmail\|message]`, `giftAid` | Pro |
-| `sc-ts` | `{{ craft.app.plugins.getPlugin('spare-change').spam.timestampValue() }}` |
+| `sc-ts` | `{{ craft.spareChange.timestamp() }}` |
 | `sc-website` | The honeypot. Leave it empty and hide it |
 
 Anything the form doesn't allow is refused or ignored. Send `Accept: application/json` to get `{ success, redirect, clientSecret, returnUrl }` back instead of a redirect.
@@ -102,28 +102,30 @@ Anything the form doesn't allow is refused or ignored. Send `Accept: application
 ## Events
 
 ```php
-use justinholtweb\sparechange\services\Ledger;
-use justinholtweb\sparechange\events\DonationEvent;
+use Illuminate\Support\Facades\Event;
+use JustinHoltWeb\SpareChange\Events\DonationPaid;
 
-Event::on(Ledger::class, Ledger::EVENT_AFTER_PAY, function(DonationEvent $e) {
+Event::listen(DonationPaid::class, function (DonationPaid $e) {
     // $e->donation was just paid: a first gift or a renewal
 });
 ```
 
-- `Ledger::EVENT_AFTER_PAY`, `EVENT_AFTER_REFUND`, `EVENT_AFTER_FAIL`
-- `Donations::EVENT_BEFORE_START` (cancelable): set `$event->isValid = false` and `$event->error` to refuse a gift, for example from a fraud screen.
-- `Gateways::EVENT_REGISTER_GATEWAY_TYPES`
+- `DonationPaid`, `DonationRefunded`, `DonationFailed` (each has `donation`, `fromStatus` and `gatewayEvent`)
+- `DonationStarting`: set `$event->isValid = false` and `$event->error` to refuse a gift, for example from a fraud screen.
+- `GatewayTypesResolving`: add gateways to `$event->gateways`
 
 ## Console
 
 | Command | |
 | --- | --- |
-| `spare-change/donations/reconcile [--hours=72] [--reference=…]` | Ask the gateways about pending donations |
-| `spare-change/donations/recompute` | Rebuild every donor and campaign total from the ledger |
-| `spare-change/webhooks/list [--status=failed]` | The webhook log |
-| `spare-change/webhooks/retry [--webhook=ID]` | Re-process failed deliveries |
-| `spare-change/statements/send [year] [--dry-run]` | Email every donor their statement for the year (Pro) |
-| `spare-change/donors/anonymize <email>` | Anonymize a donor on request |
+| `spare-change:donations:reconcile [--hours=72] [--reference=…]` | Ask the gateways about pending donations |
+| `spare-change:donations:recompute` | Rebuild every donor and campaign total from the ledger |
+| `spare-change:webhooks:list [--status=failed]` | The webhook log |
+| `spare-change:webhooks:retry [--webhook=ID]` | Re-process failed deliveries |
+| `spare-change:statements:send [year] [--dry-run]` | Email every donor their statement for the year (Pro) |
+| `spare-change:donors:anonymize <email>` | Anonymize a donor on request |
+
+Run them with `php artisan`. The Spare Change 5 names (`spare-change/donations/reconcile` and so on) still work.
 
 ## Permissions
 
