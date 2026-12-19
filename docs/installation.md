@@ -10,7 +10,7 @@ summary: Requirements, installing, what you get on day one, the two editions, an
 - Craft CMS 6.0.0-beta.1 or later
 - PHP 8.5 or later with the `openssl` extension
 
-Commerce mode isn't in the Craft 6 beta; it returns once Craft Commerce 6 is released. Upgrading from Craft 5? See [UPGRADING.md](https://github.com/justinholtweb/craft-spare-change/blob/6.0.0/UPGRADING.md).
+Commerce mode isn't in the Craft 6 beta; it returns once Craft Commerce 6 is released. Upgrading from Craft 5? See [UPGRADING.md](https://github.com/justinholtweb/craft-sparechange/blob/6.0.0/UPGRADING.md).
 
 ## Install
 

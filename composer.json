@@ -66,8 +66,8 @@
         "fix-cs": "pint"
     },
     "support": {
-        "issues": "https://github.com/justinholtweb/craft-spare-change/issues",
-        "source": "https://github.com/justinholtweb/craft-spare-change",
+        "issues": "https://github.com/justinholtweb/craft-sparechange/issues",
+        "source": "https://github.com/justinholtweb/craft-sparechange",
         "docs": "https://justinholt.com/plugins/craft-spare-change/docs"
     },
     "extra": {
@@ -76,7 +76,7 @@
         "developer": "Justin Holt",
         "developerUrl": "https://justinholt.com",
         "documentationUrl": "https://justinholt.com/plugins/craft-spare-change/docs",
-        "changelogUrl": "https://raw.githubusercontent.com/justinholtweb/craft-spare-change/main/CHANGELOG.md",
+        "changelogUrl": "https://raw.githubusercontent.com/justinholtweb/craft-sparechange/main/CHANGELOG.md",
         "class": "JustinHoltWeb\\SpareChange\\Plugin",
         "editions": [
             "lite",
