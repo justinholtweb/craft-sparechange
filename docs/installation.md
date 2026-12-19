@@ -38,6 +38,8 @@ To take card payments, follow [Gateways and webhooks](gateways) to add Stripe or
 
 **Pro** adds what a fundraising programme needs: recurring giving, fee recovery, tributes, funds, annual statements, the donor portal, peer-to-peer fundraiser pages, reports, Gift Aid and multi-currency.
 
+Lite is the first release. Pro is coming as soon as Craft approves Lite in the Plugin Store. Until then, Spare Change installs as Lite and the Pro features stay switched off.
+
 If you downgrade, nothing is deleted. Gifts already recorded keep their funds, tributes and fees, and **renewals of existing subscriptions keep being recorded**. Donors can no longer manage those subscriptions themselves, so cancel them from **Spare Change → Recurring**.
 
 ## Cron (recommended)
