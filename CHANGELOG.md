@@ -1,6 +1,6 @@
 # Release Notes for Spare Change
 
-## Unreleased
+## 5.0.1 - 2026-12-19
 
 ### Changed
 
