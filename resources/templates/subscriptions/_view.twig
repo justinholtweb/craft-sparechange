@@ -1,48 +1,40 @@
-{% extends '_layouts/cp' %}
-{% set title = subscription.getSummary() %}
-{% set selectedSubnavItem = 'subscriptions' %}
-{% set crumbs = [{ label: 'Recurring gifts'|t('spare-change'), url: url('spare-change/subscriptions') }] %}
-
-{% block actionButton %}
-    {% if canCancel %}
-        <button type="button" class="btn" data-sc-action="spare-change/subscriptions/cancel" data-sc-params="{{ { subscriptionId: subscription.id }|json_encode }}" data-sc-confirm="{{ 'Cancel this recurring gift at {gateway}? The donor won’t be charged again.'|t('spare-change', { gateway: subscription.getGatewayName() }) }}" data-sc-reload>{{ 'Cancel recurring gift'|t('spare-change') }}</button>
-    {% endif %}
-{% endblock %}
-
-{% block content %}
-    <h2>{{ 'Payments'|t('spare-change') }}</h2>
-    {% set donations = subscription.getDonations() %}
-    {% if donations|length %}
-        <table class="data fullwidth">
-            <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Amount'|t('spare-change') }}</th><th>{{ 'Status'|t('app') }}</th><th>{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
+{% set donor = subscription.getDonor() %}
+{% set campaign = subscription.getCampaign() %}
+{% set donations = subscription.getDonations() %}
+<div class="sc-cp">
+    <section class="sc-card">
+        <table class="sc-table sc-table--details">
             <tbody>
-            {% for donation in donations %}
-                <tr>
-                    <td><a href="{{ donation.cpEditUrl }}">{{ (donation.paidAt ?? donation.dateCreated)|date('short') }}</a>{% if not donation.isRenewal %} <span class="light">({{ 'first'|t('spare-change') }})</span>{% endif %}</td>
-                    <td>{{ donation.getTotalFormatted() }}</td>
-                    <td><span class="status-label {{ donation.getStatusColor() }}"><span class="status {{ donation.getStatusColor() }}"></span><span class="status-label-text">{{ donation.getStatusLabel() }}</span></span></td>
-                    <td>{{ donation.receiptNumber }}</td>
-                </tr>
-            {% endfor %}
+            <tr><th>{{ 'Status'|t }}</th><td>{% include 'spare-change/_status' with { color: subscription.getStatusColor(), label: subscription.getStatusLabel() } only %}</td></tr>
+            <tr><th>{{ 'Donor'|t('spare-change') }}</th><td>{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}—{% endif %}</td></tr>
+            <tr><th>{{ 'Campaign'|t('spare-change') }}</th><td>{{ campaign.title ?? '—' }}</td></tr>
+            <tr><th>{{ 'Gateway'|t('spare-change') }}</th><td>{{ subscription.getGatewayName() }} <span class="sc-mono">{{ subscription.gatewaySubscriptionRef ?? '' }}</span></td></tr>
+            <tr><th>{{ 'Started'|t('spare-change') }}</th><td>{{ subscription.startedAt ? subscription.startedAt|date('short') : '—' }}</td></tr>
+            <tr><th>{{ 'Next payment'|t('spare-change') }}</th><td>{{ subscription.nextPaymentAt and subscription.getIsLive() ? subscription.nextPaymentAt|date('short') : '—' }}</td></tr>
+            {% if subscription.failureCount %}<tr><th>{{ 'Failed payments'|t('spare-change') }}</th><td>{{ subscription.failureCount }}</td></tr>{% endif %}
+            {% if subscription.cancelledAt %}<tr><th>{{ 'Ended'|t('spare-change') }}</th><td>{{ subscription.cancelledAt|date('short') }}</td></tr>{% endif %}
             </tbody>
         </table>
-    {% else %}
-        <p class="light">{{ 'No payments yet.'|t('spare-change') }}</p>
-    {% endif %}
-{% endblock %}
+    </section>
 
-{% block details %}
-    {% set donor = subscription.getDonor() %}
-    {% set campaign = subscription.getCampaign() %}
-    <div class="meta read-only">
-        <div class="data"><h5 class="heading">{{ 'Status'|t('app') }}</h5><div class="value"><span class="status-label {{ subscription.getStatusColor() }}"><span class="status {{ subscription.getStatusColor() }}"></span><span class="status-label-text">{{ subscription.getStatusLabel() }}</span></span></div></div>
-        <div class="data"><h5 class="heading">{{ 'Donor'|t('spare-change') }}</h5><div class="value">{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}—{% endif %}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Campaign'|t('spare-change') }}</h5><div class="value">{{ campaign.title ?? '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Gateway'|t('spare-change') }}</h5><div class="value">{{ subscription.getGatewayName() }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Gateway ID'|t('spare-change') }}</h5><div class="value sc-mono">{{ subscription.gatewaySubscriptionRef ?? '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Started'|t('spare-change') }}</h5><div class="value">{{ subscription.startedAt ? subscription.startedAt|date('short') : '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Next payment'|t('spare-change') }}</h5><div class="value">{{ subscription.nextPaymentAt and subscription.getIsLive() ? subscription.nextPaymentAt|date('short') : '—' }}</div></div>
-        {% if subscription.failureCount %}<div class="data"><h5 class="heading">{{ 'Failed payments'|t('spare-change') }}</h5><div class="value">{{ subscription.failureCount }}</div></div>{% endif %}
-        {% if subscription.cancelledAt %}<div class="data"><h5 class="heading">{{ 'Ended'|t('spare-change') }}</h5><div class="value">{{ subscription.cancelledAt|date('short') }}</div></div>{% endif %}
-    </div>
-{% endblock %}
+    <section class="sc-card">
+        <h2>{{ 'Payments'|t('spare-change') }}</h2>
+        {% if donations|length %}
+            <table class="sc-table">
+                <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Amount'|t('spare-change') }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
+                <tbody>
+                {% for donation in donations %}
+                    <tr>
+                        <td><a href="{{ donation.cpEditUrl }}">{{ (donation.paidAt ?? donation.dateCreated)|date('short') }}</a>{% if not donation.isRenewal %} <span class="sc-light">({{ 'first'|t('spare-change') }})</span>{% endif %}</td>
+                        <td>{{ donation.getTotalFormatted() }}</td>
+                        <td>{% include 'spare-change/_status' with { color: donation.getStatusColor(), label: donation.getStatusLabel() } only %}</td>
+                        <td>{{ donation.receiptNumber }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="sc-light">{{ 'No payments yet.'|t('spare-change') }}</p>
+        {% endif %}
+    </section>
+</div>

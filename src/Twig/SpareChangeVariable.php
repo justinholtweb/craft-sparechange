@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Twig;
 
+use CraftCms\Cms\Config\GeneralConfig;
 use CraftCms\Cms\Support\Query;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Queries\CampaignQuery;
@@ -94,6 +95,10 @@ class SpareChangeVariable
             return new Markup('', 'UTF-8');
         }
 
+        if (($options['registerAssets'] ?? true) !== false) {
+            $plugin->registerFrontendAssets();
+        }
+
         return new Markup(Templates::render('_form', [
             'form' => $form,
             'campaign' => $campaign instanceof Campaign ? $campaign : null,
@@ -140,6 +145,32 @@ class SpareChangeVariable
     }
 
     /** Formats minor units: `{{ craft.spareChange.money(2500, 'USD') }}` → "$25.00". */
+    /** Minor units as a plain decimal string ("19.99"), for form values. Never through a float. */
+    public function decimal(int $minor, ?string $currency = null): string
+    {
+        return Money::toDecimal($minor, $currency ?? Plugin::getInstance()->getSettings()->getBaseCurrency());
+    }
+
+    /** A donation's printable receipt. */
+    public function printUrl(Donation $donation): string
+    {
+        return Plugin::getInstance()->receipts->printUrl($donation);
+    }
+
+    /** A donor's statement for a year, by its signed link (Pro). */
+    public function statementUrl(Donor $donor, int $year): string
+    {
+        return Plugin::getInstance()->statements->statementUrl($donor, $year);
+    }
+
+    /** The site's sign-in page. */
+    public function loginUrl(): string
+    {
+        $path = app(GeneralConfig::class)->routing->loginPath ?? null;
+
+        return site_url(is_string($path) && $path !== '' ? $path : 'login');
+    }
+
     public function money(int $minor, ?string $currency = null, bool $trimWhole = false): string
     {
         return Money::format($minor, $currency ?? Plugin::getInstance()->getSettings()->getBaseCurrency(), $trimWhole);
@@ -214,7 +245,8 @@ class SpareChangeVariable
             'timestamp' => $plugin->spam->timestampValue(),
             'stripe' => $plugin->gateways->getGatewayByHandle('stripe')?->getClientConfig($settings->isTestMode()) ?? [],
             'testMode' => $settings->isTestMode(),
-            'commerceDonation' => $form->getPaymentMode()->value === 'commerce' ? $plugin->commerceBridge->getDonationPurchasable() : null,
+            // Commerce mode returns with Commerce 6; until then a 5.x Commerce form shows a notice.
+            'commerceMode' => $form->getPaymentMode()->value === 'commerce',
             'exponent' => Money::exponent($form->currency),
         ];
     }

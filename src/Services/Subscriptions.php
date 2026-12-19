@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
+use CraftCms\Cms\Support\Str;
 use DateTime;
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Support\Random;
 use JustinHoltWeb\SpareChange\Models\Subscription;
@@ -37,7 +38,7 @@ class Subscriptions
         $subscription->reference = $subscription->reference !== '' ? $subscription->reference : self::newReference();
         $subscription->uid ??= (string) Str::uuid();
 
-        $subscription->id = Db::insertGetId(Tables::SUBSCRIPTIONS, $this->columns($subscription) + ['uid' => $subscription->uid]);
+        $subscription->id = Sql::insertGetId(Tables::SUBSCRIPTIONS, $this->columns($subscription) + ['uid' => $subscription->uid]);
 
         return $subscription;
     }
@@ -45,7 +46,7 @@ class Subscriptions
     /** Writes the given columns only. */
     public function update(int $id, array $columns): int
     {
-        return Db::update(Tables::SUBSCRIPTIONS, $columns, ['id' => $id]);
+        return Sql::update(Tables::SUBSCRIPTIONS, $columns, ['id' => $id]);
     }
 
     public function getById(int $id): ?Subscription
@@ -81,7 +82,7 @@ class Subscriptions
 
     public function count(array $where = []): int
     {
-        return Db::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)->count();
+        return Sql::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)->count();
     }
 
     /**
@@ -125,7 +126,7 @@ class Subscriptions
 
     private function one(array $where): ?Subscription
     {
-        $row = Db::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)->first();
+        $row = Sql::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)->first();
 
         return $row !== null ? new Subscription((array) $row) : null;
     }
@@ -133,7 +134,7 @@ class Subscriptions
     /** @return Subscription[] */
     private function all(array $where, int $limit = 100, int $offset = 0): array
     {
-        return Db::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)
+        return Sql::applyWhere(DB::table(Tables::SUBSCRIPTIONS), $where)
             ->orderByDesc('dateCreated')
             ->orderByDesc('id')
             ->limit($limit)
@@ -164,16 +165,16 @@ class Subscriptions
             'totalAmount' => $s->totalAmount,
             'renewalCount' => $s->renewalCount,
             'failureCount' => $s->failureCount,
-            'startedAt' => Db::date($s->startedAt),
-            'lastPaymentAt' => Db::date($s->lastPaymentAt),
-            'nextPaymentAt' => Db::date($s->nextPaymentAt),
-            'cancelledAt' => Db::date($s->cancelledAt),
+            'startedAt' => Sql::date($s->startedAt),
+            'lastPaymentAt' => Sql::date($s->lastPaymentAt),
+            'nextPaymentAt' => Sql::date($s->nextPaymentAt),
+            'cancelledAt' => Sql::date($s->cancelledAt),
         ];
     }
 
     /** Now, for the ledger's timestamps. */
     public static function now(): string
     {
-        return (string)Db::date(new DateTime());
+        return (string)Sql::date(new DateTime());
     }
 }

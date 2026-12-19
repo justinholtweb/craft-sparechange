@@ -9,7 +9,7 @@ use DateTimeZone;
 use Exception;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Gateways\Http\TransportInterface;
@@ -138,14 +138,14 @@ abstract class BaseGateway implements GatewayInterface
     {
         $where = ['gateway' => $this->getHandle(), 'cacheKey' => $key];
 
-        if (Db::applyWhere(DB::table(Tables::GATEWAY_CACHE), $where)->exists()) {
-            Db::update(Tables::GATEWAY_CACHE, ['value' => $value], $where);
+        if (Sql::applyWhere(DB::table(Tables::GATEWAY_CACHE), $where)->exists()) {
+            Sql::update(Tables::GATEWAY_CACHE, ['value' => $value], $where);
 
             return;
         }
 
         try {
-            Db::insert(Tables::GATEWAY_CACHE, $where + ['value' => $value]);
+            Sql::insert(Tables::GATEWAY_CACHE, $where + ['value' => $value]);
         } catch (UniqueConstraintViolationException) {
             // Another request cached it first; theirs is as good as ours.
         }

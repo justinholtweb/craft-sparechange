@@ -9,7 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use Throwable;
 use JustinHoltWeb\SpareChange\Gateways\WebhookVerificationException;
 use JustinHoltWeb\SpareChange\Plugin;
@@ -75,10 +75,10 @@ class Webhooks
             return ['status' => 400, 'message' => 'No event id.', 'id' => null];
         }
 
-        $now = Db::date(new DateTime());
+        $now = Sql::date(new DateTime());
 
         try {
-            $id = Db::insertGetId(Tables::WEBHOOKS, [
+            $id = Sql::insertGetId(Tables::WEBHOOKS, [
                 'gateway' => $gatewayHandle,
                 'eventId' => mb_substr($eventId, 0, 255),
                 'eventType' => mb_substr($gateway->getWebhookEventType($payload), 0, 128),
@@ -106,7 +106,7 @@ class Webhooks
      */
     public function process(int $id): array
     {
-        $claimed = Db::update(Tables::WEBHOOKS, [
+        $claimed = Sql::update(Tables::WEBHOOKS, [
             'status' => self::STATUS_PROCESSING,
             // Always changes the row, so a claim is distinguishable on MySQL (no-op updates count 0).
             'attempts' => DB::raw(DB::getQueryGrammar()->wrap('attempts').' + 1'),
@@ -154,9 +154,9 @@ class Webhooks
      */
     public function retry(?int $id = null): int
     {
-        $stale = Db::date((new DateTime())->modify('-10 minutes'));
+        $stale = Sql::date((new DateTime())->modify('-10 minutes'));
 
-        Db::update(Tables::WEBHOOKS, ['status' => self::STATUS_FAILED], static fn (Builder $q) => $q
+        Sql::update(Tables::WEBHOOKS, ['status' => self::STATUS_FAILED], static fn (Builder $q) => $q
             ->where('status', self::STATUS_PROCESSING)
             ->where('dateUpdated', '<', $stale));
 
@@ -197,9 +197,9 @@ class Webhooks
      */
     public function prune(int $days): int
     {
-        $cutoff = Db::date(new DateTime()->modify("-$days days"));
+        $cutoff = Sql::date(new DateTime()->modify("-$days days"));
 
-        return Db::update(Tables::WEBHOOKS, ['payload' => null], static fn (Builder $q) => $q
+        return Sql::update(Tables::WEBHOOKS, ['payload' => null], static fn (Builder $q) => $q
             ->whereIn('status', [self::STATUS_PROCESSED, self::STATUS_IGNORED])
             ->where('dateReceived', '<', $cutoff)
             ->whereNotNull('payload'));
@@ -210,10 +210,10 @@ class Webhooks
 
     private function finish(int $id, string $status, ?string $note): void
     {
-        Db::update(Tables::WEBHOOKS, [
+        Sql::update(Tables::WEBHOOKS, [
             'status' => $status,
             'error' => $note !== null ? mb_substr($note, 0, 2000) : null,
-            'dateProcessed' => Db::date(new DateTime()),
+            'dateProcessed' => Sql::date(new DateTime()),
         ], ['id' => $id]);
     }
 }

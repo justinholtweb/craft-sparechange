@@ -4,141 +4,92 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\helpers\UrlHelper;
-use craft\web\Controller;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
+use CraftCms\Cms\Http\RespondsWithFlash;
+use CraftCms\Cms\Support\Facades\Fields;
+use CraftCms\Cms\Ui\Controls\FieldLayoutDesigner;
+use CraftCms\Cms\Ui\Enums\ControlMode;
+use CraftCms\Cms\Ui\Nodes\Field;
+use CraftCms\Cms\Ui\Ui;
+use CraftCms\Cms\Ui\UiContext;
+use Illuminate\Http\Request;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
-use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Helpers\Templates;
+use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\BuildsScreens;
+use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\RequiresAdminChanges;
 use JustinHoltWeb\SpareChange\Models\Edition;
 use JustinHoltWeb\SpareChange\Plugin;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
 
+use function CraftCms\Cms\cp_url;
 use function CraftCms\Cms\t;
 
 /**
- * Settings screens. Admin-only; saving needs `allowAdminChanges` because settings are project
- * config.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * The Settings landing page, the campaign field layout and the webhook log. The plugin settings
+ * themselves are on Craft's standard plugin settings screen ({@see \JustinHoltWeb\SpareChange\Models\SettingsUi}).
  */
-class SettingsController extends Controller
+class SettingsController
 {
-    public function beforeAction($action): bool
-    {
-        $this->requireAdmin(false);
+    use BuildsScreens;
+    use RequiresAdminChanges;
+    use RespondsWithFlash;
 
-        return parent::beforeAction($action);
-    }
-
-    public function actionGeneral(): Response
+    public function index(): CpScreenResponse
     {
         $plugin = Plugin::getInstance();
 
-        return $this->screen('general', [
-            'features' => Edition::features($plugin->isPro()),
-            'currencies' => Money::COMMON,
-            'overridden' => array_filter(['campaign', '_form', 'donation', 'receipt', 'portal', 'statement', 'fundraiser'], [Templates::class, 'isOverridden']),
-        ]);
+        return $this->screen(t('Settings'), 'settings')
+            ->contentTemplate('spare-change/settings/_index', [
+                'isPro' => $plugin->isPro(),
+                'features' => Edition::features($plugin->isPro()),
+                'overridden' => array_values(array_filter(['campaign', '_form', 'donation', 'receipt', 'portal', 'statement', 'fundraiser'], Templates::isOverridden(...))),
+                'testMode' => $plugin->getSettings()->isTestMode(),
+            ]);
     }
 
-    public function actionGateways(): Response
+    public function campaignFields(): CpScreenResponse
     {
-        $plugin = Plugin::getInstance();
-        $webhookUrls = [];
+        $layout = Fields::getLayoutByType(Campaign::class);
+        $editable = $this->allowAdminChanges();
 
-        foreach (['stripe', 'paypal'] as $handle) {
-            $webhookUrls[$handle] = UrlHelper::actionUrl('spare-change/webhooks/receive', ['gateway' => $handle]);
-        }
-
-        return $this->screen('gateways', [
-            'webhookUrls' => $webhookUrls,
-            'gateways' => $plugin->gateways->getAllGateways(),
-            'testMode' => $plugin->getSettings()->isTestMode(),
-        ]);
+        return $this->screen(t('Campaign fields', category: 'spare-change'), 'settings', [t('Settings') => 'spare-change/settings'])
+            ->ui(
+                Ui::make([Field::make(null, FieldLayoutDesigner::make('fieldLayout')->elementType(Campaign::class))]),
+                new UiContext(
+                    values: ['fieldLayout' => ['id' => $layout?->id, 'uid' => $layout?->uid, ...($layout?->getConfig() ?? [])]],
+                    mode: $editable ? ControlMode::Editable : ControlMode::ReadOnly,
+                ),
+                $editable ? ['submit' => ['method' => 'post', 'url' => cp_url('spare-change/settings/campaign-fields')]] : [],
+            );
     }
 
-    public function actionReceipts(): Response
+    public function saveCampaignFields(): Response
     {
-        $settings = Plugin::getInstance()->getSettings();
-
-        return $this->screen('receipts', [
-            'example' => $settings->receiptPrefix . ($settings->receiptYearly ? date('Y') . '-' : '') . str_pad('1', max(1, $settings->receiptPadding), '0', STR_PAD_LEFT),
-        ]);
-    }
-
-    public function actionWebhooks(): Response
-    {
-        $status = $this->request->getQueryParam('status');
-
-        return $this->screen('webhooks', [
-            'rows' => Plugin::getInstance()->webhooks->recent(100, is_string($status) && $status !== '' ? $status : null),
-            'status' => $status,
-        ]);
-    }
-
-    public function actionCampaignFields(): Response
-    {
-        return $this->screen('campaign-fields', [
-            'fieldLayout' => Craft::$app->getFields()->getLayoutByType(Campaign::class),
-        ]);
-    }
-
-    public function actionSave(): ?Response
-    {
-        $this->requirePostRequest();
-        $this->requireAdmin(true);
-        $plugin = Plugin::getInstance();
-        $posted = (array)$this->request->getBodyParam('settings', []);
-        $settings = $plugin->getSettings();
-        $settings->setAttributes($posted, false);
-
-        if (!$settings->validate()) {
-            Craft::$app->getUrlManager()->setRouteParams(['settings' => $settings]);
-
-            return $this->asFailure(t('Couldn’t save the settings.', category: 'spare-change'));
-        }
-
-        if (!Craft::$app->getPlugins()->savePluginSettings($plugin, $settings->toArray())) {
-            return $this->asFailure(t('Couldn’t save the settings.', category: 'spare-change'));
-        }
-
-        return $this->asSuccess(t('Settings saved.', category: 'spare-change'));
-    }
-
-    public function actionSaveCampaignFields(): ?Response
-    {
-        $this->requirePostRequest();
-        $this->requireAdmin(true);
-        $layout = Craft::$app->getFields()->assembleLayoutFromPost();
+        $this->requireAdminChanges();
+        $layout = Fields::assembleLayoutFromPost();
         $layout->type = Campaign::class;
         Plugin::getInstance()->campaigns->saveFieldLayout($layout);
 
-        return $this->asSuccess(t('Campaign fields saved.', category: 'spare-change'));
+        return $this->asSuccess(t('Campaign fields saved.', category: 'spare-change'), redirect: cp_url('spare-change/settings/campaign-fields'));
     }
 
-    /** Re-runs a failed webhook delivery. Posted from the webhook log with sendActionRequest. */
-    public function actionRetryWebhook(): Response
+    public function webhooks(Request $request): CpScreenResponse
     {
-        $this->requirePostRequest();
-        $this->requireAcceptsJson();
-        $id = (int)$this->request->getRequiredBodyParam('id');
-        $ok = Plugin::getInstance()->webhooks->retry($id);
+        $status = $request->query('status');
+        $status = is_string($status) && $status !== '' ? $status : null;
 
-        return $ok > 0
+        return $this->screen(t('Webhook log', category: 'spare-change'), 'settings', [t('Settings') => 'spare-change/settings'])
+            ->contentTemplate('spare-change/settings/_webhooks', [
+                'rows' => Plugin::getInstance()->webhooks->recent(100, $status),
+                'status' => $status,
+            ]);
+    }
+
+    /** Re-runs a failed delivery, from the webhook log. */
+    public function retryWebhook(int $webhookId): Response
+    {
+        return Plugin::getInstance()->webhooks->retry($webhookId) > 0
             ? $this->asSuccess(t('Processed.', category: 'spare-change'))
             : $this->asFailure(t('It failed again; see the error on the row.', category: 'spare-change'));
-    }
-
-    private function screen(string $template, array $variables): Response
-    {
-        $plugin = Plugin::getInstance();
-
-        return $this->renderTemplate('spare-change/settings/' . $template, $variables + [
-            'settings' => Craft::$app->getUrlManager()->getRouteParams()['settings'] ?? $plugin->getSettings(),
-            'isPro' => $plugin->isPro(),
-            'selectedItem' => $template,
-            'readOnly' => !Craft::$app->getConfig()->getGeneral()->allowAdminChanges,
-        ]);
     }
 }

@@ -1,0 +1,45 @@
+{% set links = [
+    { label: 'General, gateways, receipts and privacy'|t('spare-change'), url: cpUrl('settings/plugins/spare-change'), note: 'Currency, page paths, Stripe, PayPal, offline gifts, receipt numbering, email and spam limits.'|t('spare-change') },
+    { label: 'Donation forms'|t('spare-change'), url: cpUrl('spare-change/settings/forms'), note: 'What donors can choose: amounts, frequencies, payment methods.'|t('spare-change') },
+] %}
+{% if isPro %}
+    {% set links = links|merge([{ label: 'Funds'|t('spare-change'), url: cpUrl('spare-change/settings/funds'), note: 'Designations a donor can direct their gift to.'|t('spare-change') }]) %}
+{% endif %}
+{% set links = links|merge([
+    { label: 'Campaign fields'|t('spare-change'), url: cpUrl('spare-change/settings/campaign-fields'), note: 'The field layout of the campaign editor.'|t('spare-change') },
+    { label: 'Webhook log'|t('spare-change'), url: cpUrl('spare-change/settings/webhooks'), note: 'Every verified delivery from Stripe and PayPal, and what it did.'|t('spare-change') },
+]) %}
+
+<div class="sc-cp">
+    {% if testMode %}
+        <p class="sc-callout sc-callout--warning">{{ 'Test mode is on: donations use test keys and are kept out of every total.'|t('spare-change') }}</p>
+    {% endif %}
+
+    <section class="sc-card">
+        <table class="sc-table">
+            <tbody>
+            {% for link in links %}
+                <tr><td><a href="{{ link.url }}"><strong>{{ link.label }}</strong></a></td><td class="sc-light">{{ link.note }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <section class="sc-card">
+        <h2>{{ isPro ? 'Spare Change Pro'|t('spare-change') : 'Spare Change Lite'|t('spare-change') }}</h2>
+        <table class="sc-table">
+            <tbody>
+            {% for feature, on in features %}
+                <tr><td>{{ feature }}</td><td>{{ on ? '✓' : '—' }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    {% if overridden|length %}
+        <section class="sc-card">
+            <h2>{{ 'Templates this site overrides'|t('spare-change') }}</h2>
+            <p class="sc-light">{{ overridden|join(', ') }}</p>
+        </section>
+    {% endif %}
+</div>

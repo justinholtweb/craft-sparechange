@@ -73,7 +73,7 @@ final class SettingsUi
                 Field::make(self::t('Start-a-fundraiser path'), Text::make('fundraiserStartPath')->monospace()),
 
                 Heading::make('sc-currencies', self::t('Other currencies')),
-                Field::make(self::t('Exchange rates'), Tables::make('exchangeRates')->columns([
+                Field::make(self::t('Exchange rates'), Table::make('exchangeRates')->columns([
                     'currency' => ['heading' => self::t('Currency'), 'type' => 'singleline', 'code' => true],
                     'rate' => ['heading' => self::t('Rate'), 'type' => 'singleline'],
                 ])->addRowLabel(self::t('Add a currency')))

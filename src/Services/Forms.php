@@ -61,7 +61,7 @@ class Forms
 
             $data = ProjectConfigHelper::unpackAssociativeArray($data);
             $form = new DonationForm();
-            $form->setAttributes($data, false);
+            $form->setAttributes($data);
             $form->uid = (string)$uid;
             $forms[] = $form;
         }

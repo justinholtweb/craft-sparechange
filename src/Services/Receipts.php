@@ -7,7 +7,7 @@ namespace JustinHoltWeb\SpareChange\Services;
 use DateTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Plugin;
@@ -58,7 +58,7 @@ class Receipts
         }
 
         try {
-            Db::insert(Tables::RECEIPT_COUNTERS, ['scope' => $scope, 'counter' => 0]);
+            Sql::insert(Tables::RECEIPT_COUNTERS, ['scope' => $scope, 'counter' => 0]);
         } catch (UniqueConstraintViolationException) {
             // Another request created it.
         }
@@ -75,7 +75,7 @@ class Receipts
         // One UPDATE takes the row lock and increments; the read in the same transaction sees it.
         DB::table(Tables::RECEIPT_COUNTERS)->where('scope', $scope)->update([
             'counter' => DB::raw(DB::getQueryGrammar()->wrap('counter').' + 1'),
-            'dateUpdated' => Db::now(),
+            'dateUpdated' => Sql::now(),
         ]);
 
         $number = (int) DB::table(Tables::RECEIPT_COUNTERS)->where('scope', $scope)->value('counter');

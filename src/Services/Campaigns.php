@@ -12,7 +12,7 @@ use CraftCms\Cms\Support\Facades\ProjectConfig;
 use CraftCms\Cms\Support\Query;
 use CraftCms\Cms\Support\Str;
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
@@ -125,11 +125,11 @@ class Campaigns
         $ids = $this->familyIds($campaignId);
         $where = ['campaignId' => $ids, 'testMode' => false, 'paymentStatus' => DonationStatus::countingValues()];
 
-        $row = Db::applyWhere(DB::table(Tables::DONATIONS), $where)
-            ->selectRaw(Plugin::getInstance()->donors->netBaseExpression().' as net, COUNT(*) as n, COUNT(DISTINCT '.Db::column('donorId').') as donors')
+        $row = Sql::applyWhere(DB::table(Tables::DONATIONS), $where)
+            ->selectRaw(Plugin::getInstance()->donors->netBaseExpression().' as net, COUNT(*) as n, COUNT(DISTINCT '.Sql::column('donorId').') as donors')
             ->first();
 
-        Db::update(Tables::CAMPAIGNS, [
+        Sql::update(Tables::CAMPAIGNS, [
             'raisedAmount' => (int) ($row->net ?? 0),
             'donationCount' => (int) ($row->n ?? 0),
             'donorCount' => (int) ($row->donors ?? 0),

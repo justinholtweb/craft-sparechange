@@ -49,7 +49,7 @@ class Funds
         foreach ((array)(ProjectConfig::get(self::CONFIG_KEY) ?? []) as $uid => $data) {
             if (is_array($data)) {
                 $fund = new Fund();
-                $fund->setAttributes($data, false);
+                $fund->setAttributes($data);
                 $fund->uid = (string)$uid;
                 $funds[] = $fund;
             }

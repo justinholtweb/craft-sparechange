@@ -107,7 +107,7 @@ class Fundraisers
         }
 
         if (!Elements::saveElement($page)) {
-            return ['page' => $page, 'errors' => array_map(static fn(array $e) => (string)reset($e), $page->getErrors())];
+            return ['page' => $page, 'errors' => array_map(static fn(array $e) => (string)reset($e), $page->errors()->getMessages())];
         }
 
         return ['page' => $page, 'errors' => []];

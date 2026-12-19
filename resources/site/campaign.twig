@@ -6,7 +6,7 @@
  #}
 {% extends 'spare-change/_front/_layout' %}
 
-{% block title %}{{ campaign.title }} · {{ craft.app.sites.currentSite.name }}{% endblock %}
+{% block title %}{{ campaign.title }} · {{ siteName }}{% endblock %}
 
 {% block content %}
     {% set parent = campaign.getParent() %}

@@ -7,3 +7,6 @@ parameters:
         - src
         - database
         - routes
+    ignoreErrors:
+        # Gateway payloads are decoded JSON of whatever shape the gateway sends.
+        - identifier: missingType.iterableValue

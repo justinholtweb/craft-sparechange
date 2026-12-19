@@ -16,6 +16,8 @@ use CraftCms\Cms\Plugin\Plugin as BasePlugin;
 use CraftCms\Cms\ProjectConfig\Events\ProjectConfigRebuilt;
 use CraftCms\Cms\Support\Facades\Fields;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Http\Middleware\PreventRequestForgery;
+use CraftCms\Cms\Support\Facades\HtmlStack;
 use CraftCms\Cms\Twig\Variables\CraftVariable;
 use CraftCms\Cms\Ui\Ui;
 use CraftCms\Cms\Ui\UiContext;
@@ -25,9 +27,11 @@ use CraftCms\Cms\View\Events\TemplateGlobalsResolving;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Console\Commands\DonationsReconcileCommand;
+use JustinHoltWeb\SpareChange\Console\Commands\DonationsRecomputeCommand;
 use JustinHoltWeb\SpareChange\Console\Commands\DonorsAnonymizeCommand;
 use JustinHoltWeb\SpareChange\Console\Commands\StatementsSendCommand;
-use JustinHoltWeb\SpareChange\Console\Commands\WebhooksReplayCommand;
+use JustinHoltWeb\SpareChange\Console\Commands\WebhooksListCommand;
+use JustinHoltWeb\SpareChange\Console\Commands\WebhooksRetryCommand;
 use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -156,9 +160,11 @@ class Plugin extends BasePlugin
 
     protected array $commands = [
         DonationsReconcileCommand::class,
+        DonationsRecomputeCommand::class,
         DonorsAnonymizeCommand::class,
         StatementsSendCommand::class,
-        WebhooksReplayCommand::class,
+        WebhooksListCommand::class,
+        WebhooksRetryCommand::class,
     ];
 
     /**
@@ -218,6 +224,9 @@ class Plugin extends BasePlugin
     {
         $this->app->bind(Settings::class, fn () => $this->getSettings());
 
+        // A webhook is authenticated by the gateway's signature, never by a session.
+        PreventRequestForgery::except(['actions/spare-change/webhooks/receive']);
+
         $this->registerProjectConfig();
         $this->registerTwig();
         $this->registerUserDeletion();
@@ -236,6 +245,18 @@ class Plugin extends BasePlugin
         }
 
         throw new LogicException(sprintf('Unknown property %s::$%s.', static::class, $name));
+    }
+
+    /**
+     * The donation form's script and styles, on the page being rendered. Front-end pages and
+     * `craft.spareChange.donationForm()` call it; a site that brings its own assets can skip it.
+     */
+    public function registerFrontendAssets(): void
+    {
+        $version = '?v='.rawurlencode($this->version);
+
+        HtmlStack::cssFile($this->asset('spare-change/spare-change.css').$version, [], 'spare-change-css');
+        HtmlStack::jsFile($this->asset('spare-change/spare-change.js').$version, ['defer' => true], 'spare-change-js');
     }
 
     /** Whether the Pro feature set is available. Every edition check goes through here. */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JustinHoltWeb\SpareChange\Services;
 
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use DateTime;
 use DateTimeZone;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -117,8 +117,8 @@ class Statements
             ->where('testMode', false)
             ->whereIn('paymentStatus', DonationStatus::countingValues())
             ->whereNotNull('donorId')
-            ->where('paidAt', '>=', Db::date($from))
-            ->where('paidAt', '<', Db::date($to))
+            ->where('paidAt', '>=', Sql::date($from))
+            ->where('paidAt', '<', Sql::date($to))
             ->pluck('donorId')
             ->map(static fn ($id) => (int) $id)
             ->all();

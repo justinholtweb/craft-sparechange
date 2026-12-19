@@ -10,7 +10,7 @@ use DateTime;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
@@ -94,10 +94,10 @@ class Portal
         $token = Str::random(40);
         $minutes = max(1, Plugin::getInstance()->getSettings()->portalLinkMinutes);
 
-        Db::insert(Tables::PORTAL_TOKENS, [
+        Sql::insert(Tables::PORTAL_TOKENS, [
             'donorId' => $donor->id,
             'tokenHash' => hash('sha256', $token),
-            'expiresAt' => Db::date((new DateTime())->modify("+$minutes minutes")),
+            'expiresAt' => Sql::date((new DateTime())->modify("+$minutes minutes")),
         ]);
 
         return $token;
@@ -121,7 +121,7 @@ class Portal
         }
 
         // Spend it with a conditional update: of two simultaneous clicks, one wins.
-        $spent = Db::update(Tables::PORTAL_TOKENS, ['usedAt' => Db::date(new DateTime())], ['id' => (int) $row->id, 'usedAt' => null]);
+        $spent = Sql::update(Tables::PORTAL_TOKENS, ['usedAt' => Sql::date(new DateTime())], ['id' => (int) $row->id, 'usedAt' => null]);
 
         if ($spent !== 1) {
             return null;
@@ -146,7 +146,7 @@ class Portal
     /** Removes spent and expired tokens. */
     public function prune(): int
     {
-        $now = Db::now();
+        $now = Sql::now();
 
         return DB::table(Tables::PORTAL_TOKENS)
             ->where(static fn (Builder $q) => $q->whereNotNull('usedAt')->orWhere('expiresAt', '<', $now))

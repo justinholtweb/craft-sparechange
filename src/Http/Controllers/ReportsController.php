@@ -4,93 +4,97 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\helpers\DateTimeHelper;
-use craft\web\Controller;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
+use CraftCms\Cms\Support\DateTimeHelper;
 use DateTime;
 use DateTimeZone;
+use Illuminate\Http\Request;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
+use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\BuildsScreens;
 use JustinHoltWeb\SpareChange\Plugin;
-use yii\web\NotFoundHttpException;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
 
+use function CraftCms\Cms\cp_url;
 use function CraftCms\Cms\t;
 
-/**
- * Reports (Pro): a period's numbers, breakdowns by campaign, fund, gateway and frequency, a
- * monthly series, and the Gift Aid claim export.
- *
- * @author Justin Holt
- * @since 5.0.0
- */
-class ReportsController extends Controller
+/** Reports (Pro): headline numbers, breakdowns and the Gift Aid export. */
+class ReportsController
 {
-    public function beforeAction($action): bool
-    {
-        if (!Plugin::getInstance()->allows('reports')) {
-            throw new NotFoundHttpException();
-        }
+    use BuildsScreens;
 
-        return parent::beforeAction($action);
+    /** The Gift Aid schedule's columns, in HMRC's order. */
+    private const GIFT_AID_COLUMNS = ['Title', 'First name', 'Last name', 'House name or number', 'Postcode', 'Aggregated donations', 'Sponsored event', 'Donation date', 'Amount', 'Reference'];
+
+    public function __construct()
+    {
+        abort_unless(Plugin::getInstance()->allows('reports'), 404);
     }
 
-    public function actionIndex(): Response
+    public function index(Request $request): CpScreenResponse
     {
-        $this->requirePermission(Plugin::PERMISSION_VIEW_REPORTS);
         $plugin = Plugin::getInstance();
-        [$from, $to] = $this->range();
+        [$from, $to] = $this->range($request);
+
         $campaigns = [];
 
         foreach ($plugin->reports->breakdown('campaignId', $from, $to) as $row) {
-            $campaign = $row['key'] !== null ? Campaign::find()->id((int)$row['key'])->status(null)->one() : null;
+            $campaign = $row['key'] !== null ? Campaign::find()->id((int) $row['key'])->status(null)->one() : null;
             $campaigns[] = $row + ['label' => $campaign->title ?? t('No campaign', category: 'spare-change')];
         }
 
         $funds = [];
 
         foreach ($plugin->reports->breakdown('fundUid', $from, $to) as $row) {
-            $funds[] = $row + ['label' => $row['key'] !== null ? ($plugin->funds->getFundByUid((string)$row['key'])->name ?? t('Deleted fund', category: 'spare-change')) : t('Unrestricted', category: 'spare-change')];
+            $funds[] = $row + ['label' => $row['key'] !== null
+                ? ($plugin->funds->getFundByUid((string) $row['key'])->name ?? t('Deleted fund', category: 'spare-change'))
+                : t('Unrestricted', category: 'spare-change')];
         }
 
         $gateways = [];
 
         foreach ($plugin->reports->breakdown('gateway', $from, $to) as $row) {
-            $gateways[] = $row + ['label' => $plugin->gateways->getGatewayByHandle((string)$row['key'])?->getName() ?? ucfirst((string)$row['key'])];
+            $gateways[] = $row + ['label' => $plugin->gateways->getGatewayByHandle((string) $row['key'])?->getName() ?? ucfirst((string) $row['key'])];
         }
 
-        return $this->renderTemplate('spare-change/reports/_index', [
-            'from' => $from,
-            'to' => (clone $to)->modify('-1 day'),
-            'summary' => $plugin->reports->summary($from, $to),
-            'monthly' => $plugin->reports->monthly($from, $to),
-            'campaigns' => $campaigns,
-            'funds' => $funds,
-            'gateways' => $gateways,
-            'frequencies' => $plugin->reports->breakdown('frequency', $from, $to),
-            'currency' => $plugin->getSettings()->getBaseCurrency(),
-            'giftAid' => $plugin->getSettings()->giftAidEnabled,
-        ]);
+        return $this->screen(t('Reports', category: 'spare-change'), 'reports')
+            ->contentTemplate('spare-change/reports/_content', [
+                'from' => $from,
+                'to' => (clone $to)->modify('-1 day'),
+                'summary' => $plugin->reports->summary($from, $to),
+                'monthly' => $plugin->reports->monthly($from, $to),
+                'campaigns' => $campaigns,
+                'funds' => $funds,
+                'gateways' => $gateways,
+                'frequencies' => $plugin->reports->breakdown('frequency', $from, $to),
+                'currency' => $plugin->getSettings()->getBaseCurrency(),
+                'giftAid' => $plugin->getSettings()->giftAidEnabled,
+                'reportsUrl' => cp_url('spare-change/reports'),
+                'giftAidUrl' => cp_url('spare-change/reports/gift-aid'),
+            ]);
     }
 
     /** The Gift Aid schedule as CSV, for HMRC's claim spreadsheet. */
-    public function actionGiftAid(): Response
+    public function giftAid(Request $request): Response
     {
-        $this->requirePermission(Plugin::PERMISSION_VIEW_REPORTS);
-        [$from, $to] = $this->range();
+        [$from, $to] = $this->range($request);
         $rows = Plugin::getInstance()->reports->giftAidRows($from, $to);
 
         $out = fopen('php://temp', 'r+');
-        fputcsv($out, $rows !== [] ? array_keys($rows[0]) : ['Title', 'First name', 'Last name', 'House name or number', 'Postcode', 'Aggregated donations', 'Sponsored event', 'Donation date', 'Amount', 'Reference']);
+        fputcsv($out, self::GIFT_AID_COLUMNS, escape: '');
 
         foreach ($rows as $row) {
-            // A leading = + - @ would be a formula in a spreadsheet; names come from strangers.
-            fputcsv($out, array_map(static fn(string $v) => preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v, $row));
+            // A cell starting with a formula character would run in Excel: prefix it.
+            fputcsv($out, array_map(static fn (string $v) => preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $row), escape: '');
         }
 
         rewind($out);
-        $csv = (string)stream_get_contents($out);
+        $csv = (string) stream_get_contents($out);
         fclose($out);
 
-        return $this->response->sendContentAsFile($csv, 'gift-aid-' . $from->format('Y-m-d') . '.csv', ['mimeType' => 'text/csv']);
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="gift-aid-'.$from->format('Y-m-d').'.csv"',
+        ]);
     }
 
     /**
@@ -99,14 +103,14 @@ class ReportsController extends Controller
      *
      * @return array{0:DateTime,1:DateTime}
      */
-    private function range(): array
+    private function range(Request $request): array
     {
         $zone = new DateTimeZone(date_default_timezone_get());
-        $from = DateTimeHelper::toDateTime($this->request->getQueryParam('from')) ?: (new DateTime('first day of this month', $zone))->modify('-11 months');
-        $to = DateTimeHelper::toDateTime($this->request->getQueryParam('to')) ?: new DateTime('today', $zone);
+        $from = DateTimeHelper::toDateTime($request->query('from')) ?: new DateTime('first day of this month', $zone)->modify('-11 months');
+        $to = DateTimeHelper::toDateTime($request->query('to')) ?: new DateTime('today', $zone);
 
-        $from = (new DateTime($from->format('Y-m-d'), $zone))->setTime(0, 0);
-        $to = (new DateTime($to->format('Y-m-d'), $zone))->setTime(0, 0)->modify('+1 day');
+        $from = new DateTime($from->format('Y-m-d'), $zone)->setTime(0, 0);
+        $to = new DateTime($to->format('Y-m-d'), $zone)->setTime(0, 0)->modify('+1 day');
 
         if ($to <= $from) {
             $to = (clone $from)->modify('+1 day');

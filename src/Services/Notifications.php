@@ -11,7 +11,7 @@ use CraftCms\Cms\SystemMessage\Models\SystemMessage;
 use DateTime;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Database\Tables;
 use Throwable;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -120,8 +120,8 @@ class Notifications
             && !$donation->isRenewal
         ) {
             // Claimed with a conditional update, so the card goes out once however often this runs.
-            $rows = Db::update(Tables::DONATIONS, [
-                'tributeSentAt' => Db::date(new DateTime),
+            $rows = Sql::update(Tables::DONATIONS, [
+                'tributeSentAt' => Sql::date(new DateTime),
             ], ['id' => $donation->id, 'tributeSentAt' => null], false);
 
             if ($rows === 1) {

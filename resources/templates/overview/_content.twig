@@ -1,0 +1,84 @@
+<div class="sc-cp">
+    {% if testMode %}
+        <p class="sc-callout sc-callout--warning">{{ 'Test mode is on: donations use test keys and are kept out of every total.'|t('spare-change') }}</p>
+    {% endif %}
+    {% if not gatewaysReady and currentUser.admin %}
+        <p class="sc-callout">{{ 'No payment gateway is ready yet. <a href="{url}">Set one up</a>.'|t('spare-change', { url: cpUrl('settings/plugins/spare-change') })|raw }}</p>
+    {% endif %}
+
+    <section>
+        <h2>{{ 'Last 30 days'|t('spare-change') }}</h2>
+        <div class="sc-stats">
+            <div class="sc-card"><div class="sc-stat__label">{{ 'Raised'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.net, currency) }}</div><div class="sc-stat__note">{{ 'net of refunds'|t('spare-change') }}</div></div>
+            <div class="sc-card"><div class="sc-stat__label">{{ 'Donations'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.count }}</div><div class="sc-stat__note">{{ 'average {amount}'|t('spare-change', { amount: craft.spareChange.money(summary.average, currency) }) }}</div></div>
+            <div class="sc-card"><div class="sc-stat__label">{{ 'Donors'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.donors }}</div><div class="sc-stat__note">{{ '{n} new'|t('spare-change', { n: summary.newDonors }) }}</div></div>
+            {% if isPro %}
+                <div class="sc-card"><div class="sc-stat__label">{{ 'Recurring (monthly)'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.mrr, currency) }}</div><div class="sc-stat__note">{{ 'active subscriptions'|t('spare-change') }}</div></div>
+            {% endif %}
+            <div class="sc-card"><div class="sc-stat__label">{{ 'Offline pledges'|t('spare-change') }}</div><div class="sc-stat__value">{{ pendingOffline }}</div><div class="sc-stat__note">{{ 'waiting to be received'|t('spare-change') }}</div></div>
+        </div>
+    </section>
+
+    {% if review|length %}
+        <section class="sc-card sc-callout--danger">
+            <h2>{{ 'Needs review'|t('spare-change') }}</h2>
+            <table class="sc-table">
+                <tbody>
+                {% for donation in review %}
+                    <tr>
+                        <td><a href="{{ donation.cpEditUrl }}">{{ donation.reference }}</a></td>
+                        <td>{{ donation.getTotalFormatted() }}</td>
+                        <td>{{ donation.reviewNote }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    {% endif %}
+
+    <section class="sc-card">
+        <h2>{{ 'Live campaigns'|t('spare-change') }}</h2>
+        {% if campaigns|length %}
+            <table class="sc-table">
+                <thead><tr><th>{{ 'Campaign'|t('spare-change') }}</th><th>{{ 'Raised'|t('spare-change') }}</th><th>{{ 'Goal'|t('spare-change') }}</th><th>{{ 'Ends'|t('spare-change') }}</th></tr></thead>
+                <tbody>
+                {% for campaign in campaigns %}
+                    <tr>
+                        <td><a href="{{ campaign.cpEditUrl }}">{{ campaign.title }}</a></td>
+                        <td>{{ campaign.getRaised() }}</td>
+                        <td>
+                            {% if campaign.getGoal() > 0 %}
+                                <progress class="sc-meter" max="100" value="{{ campaign.getPercent() }}"></progress>
+                                {{ campaign.getPercent(false) }}% {{ 'of {goal}'|t('spare-change', { goal: campaign.getGoalLabel() }) }}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ campaign.endDate ? campaign.endDate|date('short') : '—' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="sc-light">{{ 'No live campaigns.'|t('spare-change') }} {% if currentUser.can('spare-change:manageCampaigns') %}<a href="{{ cpUrl('spare-change/campaigns/new') }}">{{ 'Start one'|t('spare-change') }}</a>{% endif %}</p>
+        {% endif %}
+    </section>
+
+    <section class="sc-card">
+        <h2>{{ 'Latest donations'|t('spare-change') }}</h2>
+        {% if recent|length %}
+            <table class="sc-table">
+                <tbody>
+                {% for donation in recent %}
+                    <tr>
+                        <td><a href="{{ donation.cpEditUrl }}">{{ donation.getDonorName() }}</a></td>
+                        <td>{{ donation.getTotalFormatted() }}</td>
+                        <td>{{ donation.getCampaign().title ?? '' }}</td>
+                        <td class="sc-light">{{ donation.paidAt ? donation.paidAt|datetime('short') }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="sc-light">{{ 'No donations yet.'|t('spare-change') }}</p>
+        {% endif %}
+    </section>
+</div>

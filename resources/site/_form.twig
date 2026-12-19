@@ -9,9 +9,9 @@
  # The server checks every value against the form's settings, so editing this template can change
  # how the form looks but never what it will accept.
  #}
-{% set routeParams = craft.app.urlManager.getRouteParams() %}
-{% set errors = routeParams.spareChangeErrors ?? {} %}
-{% set values = routeParams.spareChangeValues ?? {} %}
+{# After a refused attempt the controller redirects back with these in the session. #}
+{% set errors = session('spareChangeErrors') ?? {} %}
+{% set values = session('spareChangeValues') ?? {} %}
 {% set isCommerce = form.paymentMode == 'commerce' %}
 {% set defaultFrequency = values.frequency ?? form.defaultFrequency %}
 {% set config = {
@@ -33,53 +33,8 @@
     {% endif %}
 
     {% if isCommerce %}
-        {# ----- Commerce mode: add Commerce's donation purchasable to the cart ----- #}
-        {% if commerceDonation and commerceDonation.isAvailable %}
-            <form method="post" class="sc-form" data-sc-form data-sc-config="{{ config|json_encode }}">
-                {{ csrfInput() }}
-                {{ actionInput('commerce/cart/update-cart') }}
-                {{ redirectInput('shop/cart') }}
-                {{ hiddenInput('purchasableId', commerceDonation.id) }}
-                {{ hiddenInput('options[sparechange][form]', form.handle) }}
-                {% if campaign %}{{ hiddenInput('options[sparechange][campaign]', campaign.id) }}{% endif %}
-
-                <fieldset>
-                    <legend>{{ 'Amount'|t('spare-change') }} ({{ form.currency }})</legend>
-                    {% set defaultLevel = levels|filter(l => l.default)|first %}
-                    <div class="sc-levels">
-                        {% for level in levels %}
-                            <label class="sc-level">
-                                <input type="radio" name="amount" value="{{ (level.amount / (10 ** exponent))|number_format(exponent, '.', '') }}" {{ level.default ? 'checked' }}>
-                                {{ craft.spareChange.money(level.amount, form.currency, true) }}
-                            </label>
-                        {% endfor %}
-                    </div>
-                    <label class="sc-field">
-                        <span>{{ 'Amount to give'|t('spare-change') }}</span>
-                        <input class="sc-input" type="text" inputmode="decimal" name="options[donationAmount]" required value="{{ defaultLevel ? (defaultLevel.amount / (10 ** exponent))|number_format(exponent, '.', '') }}">
-                    </label>
-                </fieldset>
-
-                {% if funds|length %}
-                    <fieldset>
-                        <label class="sc-field">
-                            <span>{{ 'Direct my gift to'|t('spare-change') }}</span>
-                            <select name="options[sparechange][fund]">
-                                {% for fund in funds %}<option value="{{ fund.handle }}">{{ fund.name }}</option>{% endfor %}
-                            </select>
-                        </label>
-                    </fieldset>
-                {% endif %}
-
-                {% if form.allowAnonymous %}
-                    <label class="sc-check"><input type="checkbox" name="options[sparechange][anonymous]" value="1"> {{ 'Don’t show my name publicly'|t('spare-change') }}</label>
-                {% endif %}
-
-                <button type="submit" class="sc-button">{{ 'Add donation to cart'|t('spare-change') }}</button>
-            </form>
-        {% else %}
-            <p class="sc-muted">{{ 'Donations through the shop aren’t available right now.'|t('spare-change') }}</p>
-        {% endif %}
+        {# Spare Change 5's Commerce mode. It returns once Craft Commerce 6 is released. #}
+        <p class="sc-muted">{{ 'Donations through the shop aren’t available right now.'|t('spare-change') }}</p>
     {% elseif gateways is empty %}
         <p class="sc-muted">{{ 'We’re not taking online donations just yet.'|t('spare-change') }}</p>
     {% else %}
@@ -128,7 +83,7 @@
                     {% if levels|length %}
                         <div class="sc-levels">
                             {% for level in levels %}
-                                {% set decimal = (level.amount / (10 ** exponent))|number_format(exponent, '.', '') %}
+                                {% set decimal = craft.spareChange.decimal(level.amount, form.currency) %}
                                 <label class="sc-level">
                                     <input type="radio" name="amount" value="{{ decimal }}" {{ (values.amount ?? null) == decimal or ((values.amount ?? null) is null and (values.customAmount ?? '') == '' and level.default) ? 'checked' }}>
                                     {{ craft.spareChange.money(level.amount, form.currency, true) }}

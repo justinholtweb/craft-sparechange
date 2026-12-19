@@ -9,7 +9,7 @@ use DateTimeZone;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Plugin;
@@ -41,7 +41,7 @@ class Reports
         $base = $this->base($from, $to);
 
         [$baseAmount, $fee, $amount, $donor, $frequency] = array_map(
-            Db::column(...),
+            Sql::column(...),
             ['baseAmount', 'feeAmount', 'amount', 'donorId', 'frequency'],
         );
 
@@ -62,8 +62,8 @@ class Reports
         $count = (int) ($row->n ?? 0);
 
         $newDonors = DB::table(Tables::DONORS)
-            ->where('firstDonationAt', '>=', Db::date($from))
-            ->where('firstDonationAt', '<', Db::date($to))
+            ->where('firstDonationAt', '>=', Sql::date($from))
+            ->where('firstDonationAt', '<', Sql::date($to))
             ->count();
 
         return [
@@ -93,7 +93,7 @@ class Reports
         }
 
         // $column is one of the allowlisted names above, so it is safe to quote into the SQL.
-        $quoted = Db::column($column);
+        $quoted = Sql::column($column);
 
         return $this->base($from, $to)
             ->selectRaw("$quoted as grp, ".Plugin::getInstance()->donors->netBaseExpression().' as net, COUNT(*) as n')
@@ -207,8 +207,8 @@ class Reports
     {
         return DB::table(Tables::DONATIONS)
             ->where('testMode', false)
-            ->where('paidAt', '>=', Db::date($from))
-            ->where('paidAt', '<', Db::date($to));
+            ->where('paidAt', '>=', Sql::date($from))
+            ->where('paidAt', '<', Sql::date($to));
     }
 
     /** @return int[] */

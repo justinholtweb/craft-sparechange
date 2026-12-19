@@ -4,47 +4,46 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\web\Controller;
+use CraftCms\Cms\Http\RespondsWithFlash;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Helpers\Templates;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\web\assets\frontend\FrontendAsset;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
 
+use function CraftCms\Cms\currentUserElement;
 use function CraftCms\Cms\t;
 
 /**
- * The public donation form posts here. The only anonymous write path that starts money moving.
+ * The public form posts here (`actions/spare-change/donate/start`).
  *
- * CSRF-protected (the form renders the token), spam-checked before anything is built, and every
- * value checked against the form's configuration by {@see \JustinHoltWeb\SpareChange\Services\Donations}.
- * Every spam refusal returns the same message, so a bot learns nothing about which check caught it.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * Creates a pending donation and starts the gateway's payment; never marks anything paid. Every
+ * spam refusal returns the same message, so a bot learns nothing about which check caught it.
  */
-class DonateController extends Controller
+class DonateController
 {
-    protected array|bool|int $allowAnonymous = ['start'];
+    use RespondsWithFlash;
 
-    public function actionStart(): ?Response
+    /** Fields put back in the form after a failed attempt. */
+    private const REFILL = ['amount', 'customAmount', 'frequency', 'currency', 'gateway', 'firstName', 'lastName', 'email', 'phone', 'comment', 'fund'];
+
+    public function start(Request $request): Response
     {
-        $this->requirePostRequest();
-
         $plugin = Plugin::getInstance();
-        $input = $this->request->getBodyParams();
-        $ipHash = $plugin->spam->ipHash((string)$this->request->getUserIP());
+        $input = $request->all();
+        $ipHash = $plugin->spam->ipHash((string) $request->ip());
 
         if (($reason = $plugin->spam->check($input, $ipHash)) !== null) {
-            Craft::info("Refused a donation start: $reason", 'spare-change');
+            Log::info("Spare Change refused a donation start: $reason");
 
             return $this->fail(['form' => t('We couldn’t take your donation just now. Please wait a moment and try again.', category: 'spare-change')], $input);
         }
 
         $result = $plugin->donations->start(
             $input,
-            Craft::$app->getUser()->getIdentity(),
+            currentUserElement(),
             $ipHash,
-            is_string($input['cancelUrl'] ?? null) ? $input['cancelUrl'] : $this->request->getReferrer(),
+            is_string($input['cancelUrl'] ?? null) ? $input['cancelUrl'] : $request->headers->get('referer'),
         );
 
         if ($result['errors'] !== [] || $result['donation'] === null || $result['start'] === null) {
@@ -54,54 +53,52 @@ class DonateController extends Controller
         $donation = $result['donation'];
         $start = $result['start'];
         $receiptUrl = $plugin->receipts->receiptUrl($donation);
+        $returnUrl = $plugin->receipts->receiptUrl($donation, ['sc' => 1]);
 
-        if ($this->request->getAcceptsJson()) {
-            return $this->asJson([
+        if ($request->expectsJson()) {
+            return response()->json([
                 'success' => true,
                 'reference' => $donation->reference,
                 'redirect' => $start->redirectUrl,
                 'clientSecret' => $start->clientSecret,
-                'returnUrl' => $plugin->receipts->receiptUrl($donation, ['sc' => 1]),
+                'returnUrl' => $returnUrl,
                 'receiptUrl' => $receiptUrl,
             ]);
         }
 
         if ($start->redirectUrl !== null) {
-            return $this->redirect($start->redirectUrl);
+            return redirect()->away($start->redirectUrl);
         }
 
         if ($start->clientSecret !== null) {
-            // Payment Element without the inline script: a page that mounts it.
-            Craft::$app->getView()->registerAssetBundle(FrontendAsset::class);
+            // The Payment Element without the inline script: a page that mounts it.
+            $plugin->registerFrontendAssets();
 
-            return $this->renderTemplate(Templates::PREFIX . 'pay', [
+            return response(Templates::page('pay', [
                 'donation' => $donation,
                 'clientSecret' => $start->clientSecret,
                 'stripe' => $plugin->gateways->getGatewayByHandle('stripe')?->getClientConfig($donation->testMode) ?? [],
-                'returnUrl' => $plugin->receipts->receiptUrl($donation, ['sc' => 1]),
+                'returnUrl' => $returnUrl,
                 'settings' => $plugin->getSettings(),
-            ], Templates::modeFor(Templates::PREFIX . 'pay'));
+            ]));
         }
 
-        return $this->redirect($receiptUrl);
+        return redirect($receiptUrl);
     }
 
     /**
-     * @param array<string,string> $errors
-     * @param array<string,mixed> $input
+     * @param  array<string,string>  $errors
+     * @param  array<string,mixed>  $input
      */
-    private function fail(array $errors, array $input): ?Response
+    private function fail(array $errors, array $input): Response
     {
-        if ($this->request->getAcceptsJson()) {
-            return $this->asJson(['success' => false, 'errors' => $errors])->setStatusCode(400);
+        if (request()->expectsJson()) {
+            return response()->json(['success' => false, 'errors' => $errors], 400);
         }
 
-        Craft::$app->getUrlManager()->setRouteParams([
+        return $this->asFailure(reset($errors) ?: t('Please check your donation and try again.', category: 'spare-change'), [
             'spareChangeErrors' => $errors,
-            'spareChangeValues' => array_intersect_key($input, array_flip(['amount', 'customAmount', 'frequency', 'currency', 'gateway', 'firstName', 'lastName', 'email', 'phone', 'comment', 'fund'])),
+            'spareChangeValues' => array_intersect_key($input, array_flip(self::REFILL)),
         ]);
-        $this->setFailFlash(reset($errors) ?: t('Please check your donation and try again.', category: 'spare-change'));
-
-        return null;
     }
 }

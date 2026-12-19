@@ -4,68 +4,61 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\web\Controller;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
+use CraftCms\Cms\Http\RespondsWithFlash;
+use Illuminate\Http\Request;
+use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\BuildsScreens;
 use JustinHoltWeb\SpareChange\Plugin;
-use yii\web\NotFoundHttpException;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 use function CraftCms\Cms\t;
 
-/**
- * Recurring gifts (Pro): the list, one subscription with its payments, and cancelling.
- *
- * The screens stay readable on a downgraded Lite site — renewals keep arriving for subscriptions
- * made under Pro, and staff must be able to see and cancel them.
- *
- * @author Justin Holt
- * @since 5.0.0
- */
-class SubscriptionsController extends Controller
+/** Recurring gifts (Pro), mirrored from the gateways. */
+class SubscriptionsController
 {
-    public function actionIndex(): Response
+    use BuildsScreens;
+    use RespondsWithFlash;
+
+    public function index(Request $request): CpScreenResponse
     {
-        $this->requirePermission(Plugin::PERMISSION_VIEW_DONATIONS);
         $plugin = Plugin::getInstance();
-        $status = $this->request->getQueryParam('status');
-        $where = [];
+        $status = $request->query('status');
+        $where = is_string($status) && $status !== '' ? ['status' => $status] : [];
+        $page = max(1, (int) $request->query('page', '1'));
 
-        if (is_string($status) && $status !== '') {
-            $where['status'] = $status;
-        }
-
-        $page = max(1, (int)$this->request->getQueryParam('page', 1));
-
-        return $this->renderTemplate('spare-change/subscriptions/_index', [
-            'subscriptions' => $plugin->subscriptions->find($where, 50, ($page - 1) * 50),
-            'total' => $plugin->subscriptions->count($where),
-            'page' => $page,
-            'status' => $status,
-            'mrr' => $plugin->subscriptions->getMonthlyRecurring(),
-            'currency' => $plugin->getSettings()->getBaseCurrency(),
-        ]);
+        return $this->screen(t('Recurring gifts', category: 'spare-change'), 'subscriptions')
+            ->contentTemplate('spare-change/subscriptions/_index', [
+                'subscriptions' => $plugin->subscriptions->find($where, 50, ($page - 1) * 50),
+                'total' => $plugin->subscriptions->count($where),
+                'page' => $page,
+                'status' => $where['status'] ?? null,
+                'mrr' => $plugin->subscriptions->getMonthlyRecurring(),
+                'currency' => $plugin->getSettings()->getBaseCurrency(),
+            ]);
     }
 
-    public function actionView(int $subscriptionId): Response
+    public function show(int $subscriptionId): CpScreenResponse
     {
-        $this->requirePermission(Plugin::PERMISSION_VIEW_DONATIONS);
-        $subscription = Plugin::getInstance()->subscriptions->getById($subscriptionId) ?? throw new NotFoundHttpException();
-
-        return $this->renderTemplate('spare-change/subscriptions/_view', [
+        $subscription = Plugin::getInstance()->subscriptions->getById($subscriptionId) ?? abort(404);
+        $variables = [
             'subscription' => $subscription,
-            'canCancel' => Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_MANAGE_SUBSCRIPTIONS) && $subscription->getIsLive(),
-        ]);
+            'canCancel' => $this->can(Plugin::PERMISSION_MANAGE_SUBSCRIPTIONS) && $subscription->getIsLive(),
+        ];
+
+        return $this->screen($subscription->getSummary(), 'subscriptions', [t('Recurring gifts', category: 'spare-change') => 'spare-change/subscriptions'])
+            ->additionalButtonsTemplate('spare-change/subscriptions/_buttons', $variables)
+            ->contentTemplate('spare-change/subscriptions/_view', $variables);
     }
 
-    public function actionCancel(): ?Response
+    public function cancel(int $subscriptionId): Response
     {
-        $this->requirePostRequest();
-        $this->requirePermission(Plugin::PERMISSION_MANAGE_SUBSCRIPTIONS);
         $plugin = Plugin::getInstance();
-        $subscription = $plugin->subscriptions->getById((int)$this->request->getRequiredBodyParam('subscriptionId')) ?? throw new NotFoundHttpException();
+        $subscription = $plugin->subscriptions->getById($subscriptionId) ?? abort(404);
 
         try {
             $plugin->subscriptions->cancel($subscription);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return $this->asFailure(t('The gateway refused: {message}', ['message' => $e->getMessage()], category: 'spare-change'));
         }
 

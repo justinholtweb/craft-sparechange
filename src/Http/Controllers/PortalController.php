@@ -4,60 +4,63 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\web\Controller;
+use CraftCms\Cms\Http\RespondsWithFlash;
+use CraftCms\Cms\Support\Facades\Elements;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donation;
+use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Helpers\Templates;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Services\Portal;
-use JustinHoltWeb\SpareChange\web\assets\frontend\FrontendAsset;
-use yii\web\NotFoundHttpException;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
+use function CraftCms\Cms\site_url;
 use function CraftCms\Cms\t;
 
 /**
- * The donor portal (Pro): giving history, receipts, statements and recurring gifts.
- *
- * Every action works only on the donor {@see Portal::getCurrentDonor()} returns — a subscription
- * or statement is looked up and then checked to belong to that donor, never taken on the request's
- * word.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * The donor portal (Pro): giving history, recurring gifts, statements and contact details, for a
+ * signed-in user linked to a donor or a donor holding a one-time emailed link. Every page is
+ * private to that donor, so none is cached.
  */
-class PortalController extends Controller
+class PortalController
 {
-    protected array|bool|int $allowAnonymous = true;
+    use RespondsWithFlash;
 
-    public function beforeAction($action): bool
+    public function __construct()
     {
         $plugin = Plugin::getInstance();
 
-        if (!$plugin->allows('portal') || !$plugin->getSettings()->portalEnabled) {
-            throw new NotFoundHttpException();
+        if (! $plugin->allows('portal') || ! $plugin->getSettings()->portalEnabled) {
+            abort(404);
         }
-
-        return parent::beforeAction($action);
     }
 
-    public function actionIndex(): Response
+    public function index(Request $request): Response
     {
         $plugin = Plugin::getInstance();
-        $key = $this->request->getQueryParam(Portal::LINK_PARAM);
+        $key = $request->query(Portal::LINK_PARAM);
 
         if (is_string($key) && $key !== '') {
             $plugin->portal->redeem($key);
 
             // Drop the spent key from the address bar (and from any Referer header).
-            return $this->redirect(\craft\helpers\UrlHelper::siteUrl(trim($plugin->getSettings()->portalPath, '/')));
+            return redirect(site_url(trim($plugin->getSettings()->portalPath, '/')));
         }
 
         $donor = $plugin->portal->getCurrentDonor();
         $variables = ['donor' => $donor, 'settings' => $plugin->getSettings()];
 
         if ($donor !== null) {
-            $variables['donations'] = Donation::find()->donorId($donor->id)->testMode(false)->paymentStatus(['not', 'pending', 'abandoned', 'failed'])->orderBy(['sparechange_donations.paidAt' => SORT_DESC])->all();
-            $variables['subscriptions'] = $plugin->subscriptions->getByDonor((int)$donor->id);
+            $variables['donations'] = Donation::find()
+                ->donorId($donor->id)
+                ->testMode(false)
+                ->paymentStatus(['not', 'pending', 'abandoned', 'failed'])
+                ->orderBy(Tables::DONATIONS.'.paidAt', 'desc')
+                ->all();
+            $variables['subscriptions'] = $plugin->subscriptions->getByDonor((int) $donor->id);
             $variables['years'] = $plugin->statements->yearsFor($donor);
         }
 
@@ -65,46 +68,40 @@ class PortalController extends Controller
     }
 
     /** Emails a one-time sign-in link. The answer is the same whether or not the address gives. */
-    public function actionRequestLink(): ?Response
+    public function requestLink(Request $request): Response
     {
-        $this->requirePostRequest();
         $plugin = Plugin::getInstance();
-        $email = trim((string)$this->request->getBodyParam('email'));
+        $email = trim((string) $request->input('email'));
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false
-            && $plugin->spam->hit('portal:' . $plugin->spam->ipHash((string)$this->request->getUserIP()), 10)
+            && $plugin->spam->hit('portal:'.$plugin->spam->ipHash((string) $request->ip()), 10)
         ) {
             $plugin->portal->requestLink($email);
         }
 
-        $message = t('If that address has given to us, a sign-in link is on its way.', category: 'spare-change');
-
-        return $this->request->getAcceptsJson()
-            ? $this->asJson(['message' => $message])
-            : $this->asSuccess($message);
+        return $this->asSuccess(t('If that address has given to us, a sign-in link is on its way.', category: 'spare-change'));
     }
 
-    public function actionSignOut(): Response
+    public function signOut(): Response
     {
-        $this->requirePostRequest();
         Plugin::getInstance()->portal->signOut();
 
-        return $this->redirect(\craft\helpers\UrlHelper::siteUrl(trim(Plugin::getInstance()->getSettings()->portalPath, '/')));
+        return redirect(site_url(trim(Plugin::getInstance()->getSettings()->portalPath, '/')));
     }
 
     /** A year's statement: for the signed-in donor, or by the signed link in the email. */
-    public function actionStatement(int $year): Response
+    public function statement(Request $request, int $year): Response
     {
         $plugin = Plugin::getInstance();
         $donor = $plugin->portal->getCurrentDonor();
-        $donorId = $this->request->getQueryParam('donor');
+        $donorId = $request->query('donor');
 
-        if ($donorId !== null && ctype_digit((string)$donorId) && $plugin->statements->verifyAccess((int)$donorId, $year, $this->request->getQueryParam('access'))) {
-            $donor = $plugin->donors->getDonorById((int)$donorId);
+        if (is_string($donorId) && ctype_digit($donorId) && $plugin->statements->verifyAccess((int) $donorId, $year, $request->query('access'))) {
+            $donor = $plugin->donors->getDonorById((int) $donorId);
         }
 
-        if ($donor === null || $donor->getIsAnonymized() || !$plugin->allows('statements')) {
-            throw new NotFoundHttpException();
+        if (! $donor instanceof Donor || $donor->getIsAnonymized() || ! $plugin->allows('statements')) {
+            abort(404);
         }
 
         return $this->page('statement', [
@@ -116,21 +113,20 @@ class PortalController extends Controller
     }
 
     /** Cancels one of the signed-in donor's own recurring gifts. */
-    public function actionCancelSubscription(): ?Response
+    public function cancelSubscription(Request $request): Response
     {
-        $this->requirePostRequest();
         $plugin = Plugin::getInstance();
         $donor = $plugin->portal->getCurrentDonor();
-        $subscription = $plugin->subscriptions->getByReference((string)$this->request->getRequiredBodyParam('subscription'));
+        $subscription = $plugin->subscriptions->getByReference((string) $request->input('subscription', ''));
 
         if ($donor === null || $subscription === null || $subscription->donorId !== $donor->id) {
-            throw new NotFoundHttpException();
+            abort(404);
         }
 
         try {
             $plugin->subscriptions->cancel($subscription);
-        } catch (\Throwable $e) {
-            Craft::error("Portal cancel failed for {$subscription->reference}: {$e->getMessage()}", 'spare-change');
+        } catch (Throwable $e) {
+            Log::error("Spare Change portal cancel failed for {$subscription->reference}: {$e->getMessage()}");
 
             return $this->asFailure(t('We couldn’t cancel that just now. Please try again or contact us.', category: 'spare-change'));
         }
@@ -139,37 +135,37 @@ class PortalController extends Controller
     }
 
     /** Updates the signed-in donor's own name, phone and address. Email is their identity; it stays. */
-    public function actionSaveDetails(): ?Response
+    public function saveDetails(Request $request): Response
     {
-        $this->requirePostRequest();
-        $plugin = Plugin::getInstance();
-        $donor = $plugin->portal->getCurrentDonor();
+        $donor = Plugin::getInstance()->portal->getCurrentDonor() ?? abort(404);
+        $clip = static fn (mixed $value, int $length) => mb_substr(trim((string) $value), 0, $length);
 
-        if ($donor === null) {
-            throw new NotFoundHttpException();
-        }
-
-        $donor->firstName = mb_substr(trim((string)$this->request->getBodyParam('firstName', $donor->firstName)), 0, 255) ?: $donor->firstName;
-        $donor->lastName = mb_substr(trim((string)$this->request->getBodyParam('lastName', $donor->lastName)), 0, 255);
-        $donor->phone = mb_substr(trim((string)$this->request->getBodyParam('phone', $donor->phone)), 0, 64) ?: null;
-        $address = $this->request->getBodyParam('address');
+        $donor->firstName = $clip($request->input('firstName', $donor->firstName), 255) ?: $donor->firstName;
+        $donor->lastName = $clip($request->input('lastName', $donor->lastName), 255);
+        $donor->phone = $clip($request->input('phone', $donor->phone), 64) ?: null;
+        $address = $request->input('address');
 
         if (is_array($address)) {
-            $donor->setAddress(array_intersect_key(array_map(static fn($v) => mb_substr(trim((string)$v), 0, 255), array_filter($address, 'is_scalar')), array_flip(['line1', 'line2', 'city', 'region', 'postalCode', 'country'])));
+            $donor->setAddress(array_intersect_key(
+                array_map(static fn ($v) => $clip($v, 255), array_filter($address, 'is_scalar')),
+                array_flip(['line1', 'line2', 'city', 'region', 'postalCode', 'country']),
+            ));
         }
 
-        if (!Craft::$app->getElements()->saveElement($donor)) {
-            return $this->asModelFailure($donor, t('Couldn’t save your details.', category: 'spare-change'), 'donor');
+        if (! Elements::saveElement($donor)) {
+            return $this->asFailure(t('Couldn’t save your details.', category: 'spare-change'), [
+                'errors' => $donor->errors()->getMessages(),
+            ]);
         }
 
         return $this->asSuccess(t('Your details are saved.', category: 'spare-change'));
     }
 
+    /** @param array<string, mixed> $variables */
     private function page(string $template, array $variables): Response
     {
-        Craft::$app->getView()->registerAssetBundle(FrontendAsset::class);
-        $this->response->getHeaders()->set('Cache-Control', 'private, no-store');
+        Plugin::getInstance()->registerFrontendAssets();
 
-        return $this->renderTemplate(Templates::PREFIX . $template, $variables, Templates::modeFor(Templates::PREFIX . $template));
+        return response(Templates::page($template, $variables))->header('Cache-Control', 'private, no-store');
     }
 }

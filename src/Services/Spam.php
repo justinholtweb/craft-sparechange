@@ -9,7 +9,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Plugin;
@@ -121,7 +121,7 @@ class Spam
             ->join(Tables::DONATIONS.' as d', 'd.id', '=', 'e.donationId')
             ->where('d.ipHash', $ipHash)
             ->where('e.type', EventType::PaymentFailed->value)
-            ->where('e.dateCreated', '>=', Db::date(new DateTime()->modify('-1 hour')))
+            ->where('e.dateCreated', '>=', Sql::date(new DateTime()->modify('-1 hour')))
             ->count();
 
         return (int)$failures >= $threshold;

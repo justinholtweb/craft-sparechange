@@ -40,7 +40,7 @@ use function CraftCms\Cms\t;
  * The status column is `paymentStatus`, not `status`: the element's own status and the query's
  * `status` param already own that name.
  */
-#[Ruleset(DonationRules::class)]
+#[Ruleset(DonationRules::class)] // @phpstan-ignore argument.type
 class Donation extends Element
 {
     /** Columns the element save may write on an existing row. Everything else is the ledger's. */

@@ -4,13 +4,13 @@
  #}
 {% extends 'spare-change/_front/_layout' %}
 
-{% block title %}{{ 'Your giving'|t('spare-change') }} · {{ craft.app.sites.currentSite.name }}{% endblock %}
+{% block title %}{{ 'Your giving'|t('spare-change') }} · {{ siteName }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block content %}
     <div class="sc-page">
-        {% set notice = craft.app.session.getFlash('notice') %}
-        {% set error = craft.app.session.getFlash('error') %}
+        {% set notice = session('success') ?? session('notice') %}
+        {% set error = session('error') %}
         {% if notice %}<p class="sc-notice sc-notice--success" role="status">{{ notice }}</p>{% endif %}
         {% if error %}<p class="sc-error" role="alert">{{ error }}</p>{% endif %}
 
@@ -26,7 +26,7 @@
                     <button type="submit" class="sc-button">{{ 'Email me a sign-in link'|t('spare-change') }}</button>
                 </form>
                 {% if not currentUser %}
-                    <p class="sc-muted">{{ 'Have an account? <a href="{url}">Sign in</a> and your gifts will be here.'|t('spare-change', { url: url(craft.app.config.general.getLoginPath() ?: 'login') })|raw }}</p>
+                    <p class="sc-muted">{{ 'Have an account? <a href="{url}">Sign in</a> and your gifts will be here.'|t('spare-change', { url: craft.spareChange.loginUrl() })|raw }}</p>
                 {% endif %}
             </div>
         {% else %}
@@ -48,7 +48,7 @@
                                             <td>{{ donation.getCampaign().title ?? '—' }}{% if donation.isRenewal %} <span class="sc-muted">({{ 'recurring'|t('spare-change') }})</span>{% endif %}</td>
                                             <td class="num">{{ donation.getTotalFormatted() }}</td>
                                             <td>
-                                                {% if donation.receiptNumber %}<a href="{{ craft.app.plugins.getPlugin('spare-change').receipts.printUrl(donation) }}">{{ donation.receiptNumber }}</a>{% endif %}
+                                                {% if donation.receiptNumber %}<a href="{{ craft.spareChange.printUrl(donation) }}">{{ donation.receiptNumber }}</a>{% endif %}
                                                 {% if donation.paymentStatus != 'paid' %}<span class="sc-badge sc-badge--{{ donation.paymentStatus }}">{{ donation.getStatusLabel() }}</span>{% endif %}
                                             </td>
                                         </tr>

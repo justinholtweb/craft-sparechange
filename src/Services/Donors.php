@@ -12,7 +12,7 @@ use DateTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use Throwable;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
@@ -125,11 +125,11 @@ class Donors
 
         $this->linkUserIfVerified($donor, $donation->userId);
 
-        Db::update(Tables::DONATIONS, ['donorId' => $donor->id], ['id' => $donation->id], false);
+        Sql::update(Tables::DONATIONS, ['donorId' => $donor->id], ['id' => $donation->id], false);
         $donation->donorId = $donor->id;
 
         if ($donation->giftAid && $donor->giftAidDeclaredAt === null) {
-            Db::update(Tables::DONORS, ['giftAidDeclaredAt' => Db::date(new DateTime())], ['id' => $donor->id], false);
+            Sql::update(Tables::DONORS, ['giftAidDeclaredAt' => Sql::date(new DateTime())], ['id' => $donor->id], false);
         }
 
         return $donor;
@@ -151,7 +151,7 @@ class Donors
             return;
         }
 
-        Db::update(Tables::DONORS, ['userId' => $user->id], ['id' => $donor->id, 'userId' => null], false);
+        Sql::update(Tables::DONORS, ['userId' => $user->id], ['id' => $donor->id, 'userId' => null], false);
         $donor->userId = $user->id;
     }
 
@@ -160,7 +160,7 @@ class Donors
      */
     public function recomputeTotals(int $donorId): void
     {
-        $paidAt = Db::column('paidAt');
+        $paidAt = Sql::column('paidAt');
         $row = DB::table(Tables::DONATIONS)
             ->selectRaw($this->netBaseExpression().' as net, COUNT(*) as n, MIN('.$paidAt.') as first, MAX('.$paidAt.') as last')
             ->where('donorId', $donorId)
@@ -168,7 +168,7 @@ class Donors
             ->whereIn('paymentStatus', DonationStatus::countingValues())
             ->first();
 
-        Db::update(Tables::DONORS, [
+        Sql::update(Tables::DONORS, [
             'lifetimeAmount' => (int) ($row->net ?? 0),
             'donationCount' => (int) ($row->n ?? 0),
             'firstDonationAt' => $row->first ?? null,
@@ -181,7 +181,7 @@ class Donors
      */
     public function netBaseExpression(): string
     {
-        [$refunded, $total, $base] = [Db::column('refundedAmount'), Db::column('totalAmount'), Db::column('baseAmount')];
+        [$refunded, $total, $base] = [Sql::column('refundedAmount'), Sql::column('totalAmount'), Sql::column('baseAmount')];
 
         return "COALESCE(SUM(CASE WHEN $refunded > 0 AND $total > 0 "
             ."THEN ROUND($base * 1.0 * ($total - $refunded) / $total) "
@@ -205,11 +205,11 @@ class Donors
             return;
         }
 
-        $now = Db::date(new DateTime());
+        $now = Sql::date(new DateTime());
         DB::beginTransaction();
 
         try {
-            Db::update(Tables::DONORS, [
+            Sql::update(Tables::DONORS, [
                 'userId' => null,
                 'email' => null,
                 'emailNormalized' => null,
@@ -222,7 +222,7 @@ class Donors
                 'anonymizedAt' => $now,
             ], ['id' => $donor->id], false);
 
-            Db::update(Tables::DONATIONS, [
+            Sql::update(Tables::DONATIONS, [
                 'firstName' => null,
                 'lastName' => null,
                 'email' => null,
@@ -237,7 +237,7 @@ class Donors
                 'anonymizedAt' => $now,
             ], ['donorId' => $donor->id], false);
 
-            Db::delete(Tables::PORTAL_TOKENS, ['donorId' => $donor->id]);
+            Sql::delete(Tables::PORTAL_TOKENS, ['donorId' => $donor->id]);
 
             DB::commit();
         } catch (Throwable $e) {
@@ -275,7 +275,7 @@ class Donors
         foreach (Donor::find()->userId($user->id)->all() as $donor) {
             if ($settings->onUserDelete === Settings::ON_USER_DELETE_DETACH) {
                 if ($hard) {
-                    Db::update(Tables::DONORS, ['userId' => null], ['id' => $donor->id], false);
+                    Sql::update(Tables::DONORS, ['userId' => null], ['id' => $donor->id], false);
                 }
 
                 continue;
@@ -284,7 +284,7 @@ class Donors
             if ($hard) {
                 $this->anonymize($donor);
             } else {
-                Db::update(Tables::DONORS, ['erasureRequestedAt' => Db::date(new DateTime())], ['id' => $donor->id], false);
+                Sql::update(Tables::DONORS, ['erasureRequestedAt' => Sql::date(new DateTime())], ['id' => $donor->id], false);
             }
         }
     }
@@ -293,7 +293,7 @@ class Donors
     public function handleUserRestored(User $user): void
     {
         if ($user->id !== null) {
-            Db::update(Tables::DONORS, ['erasureRequestedAt' => null], ['userId' => $user->id], false);
+            Sql::update(Tables::DONORS, ['erasureRequestedAt' => null], ['userId' => $user->id], false);
         }
     }
 

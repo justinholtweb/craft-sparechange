@@ -12,7 +12,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB as LaravelDb;
 use Illuminate\Support\Facades\Log;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Enums\EventType;
@@ -143,9 +143,9 @@ class Ledger
      */
     public function abandonStale(int $hours): int
     {
-        $cutoff = Db::date((new DateTime())->modify("-$hours hours"));
+        $cutoff = Sql::date((new DateTime())->modify("-$hours hours"));
 
-        return Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Abandoned->value], static fn (Builder $q) => $q
+        return Sql::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Abandoned->value], static fn (Builder $q) => $q
             ->where('paymentStatus', DonationStatus::Pending->value)
             ->where('dateCreated', '<', $cutoff)
             // An offline pledge is pending by design until staff record the money.
@@ -186,7 +186,7 @@ class Ledger
     /** Appends to a donation's timeline. */
     public function log(int $donationId, string $type, ?string $from, ?string $to, string $source, ?int $webhookId = null, ?int $userId = null, ?int $amount = null, ?string $note = null): void
     {
-        Db::insert(Tables::DONATION_EVENTS, [
+        Sql::insert(Tables::DONATION_EVENTS, [
             'donationId' => $donationId,
             'type' => $type,
             'fromStatus' => $from,
@@ -234,7 +234,7 @@ class Ledger
             return self::OUTCOME_IGNORED;
         }
 
-        $rows = Db::update(Tables::DONATIONS, array_filter([
+        $rows = Sql::update(Tables::DONATIONS, array_filter([
             'paymentStatus' => DonationStatus::Processing->value,
             'transactionRef' => $donation->transactionRef === null ? $event->transactionRef : null,
         ]), ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
@@ -279,7 +279,7 @@ class Ledger
         }
 
         if ($event->type === EventType::DisputeOpened) {
-            $rows = Db::update(Tables::DONATIONS, [
+            $rows = Sql::update(Tables::DONATIONS, [
                 'paymentStatus' => DonationStatus::Disputed->value,
                 'needsReview' => true,
                 'reviewNote' => t('The donor’s bank opened a dispute: {reason}', ['reason' => $event->message ?: '—'], category: 'spare-change'),
@@ -298,13 +298,13 @@ class Ledger
 
         if ($event->message === 'won') {
             $to = $donation->refundedAmount > 0 ? DonationStatus::PartiallyRefunded->value : DonationStatus::Paid->value;
-            $rows = Db::update(Tables::DONATIONS, ['paymentStatus' => $to], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Disputed->value]);
+            $rows = Sql::update(Tables::DONATIONS, ['paymentStatus' => $to], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Disputed->value]);
         } else {
             $to = DonationStatus::Refunded->value;
-            $rows = Db::update(Tables::DONATIONS, [
+            $rows = Sql::update(Tables::DONATIONS, [
                 'paymentStatus' => $to,
                 'refundedAmount' => $donation->totalAmount,
-                'refundedAt' => Db::date(new DateTime()),
+                'refundedAt' => Sql::date(new DateTime()),
             ], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Disputed->value]);
         }
 
@@ -423,16 +423,16 @@ class Ledger
         $columns = ['status' => $status->value];
 
         if ($event->nextPaymentAt !== null) {
-            $columns['nextPaymentAt'] = Db::date($event->nextPaymentAt);
+            $columns['nextPaymentAt'] = Sql::date($event->nextPaymentAt);
         }
 
         if ($status->isFinal()) {
-            $columns['cancelledAt'] = Db::date($event->occurredAt ?? new DateTime());
+            $columns['cancelledAt'] = Sql::date($event->occurredAt ?? new DateTime());
             $columns['nextPaymentAt'] = null;
         }
 
         if ($status === SubscriptionStatus::Active && $subscription->startedAt === null) {
-            $columns['startedAt'] = Db::date($event->occurredAt ?? new DateTime());
+            $columns['startedAt'] = Sql::date($event->occurredAt ?? new DateTime());
         }
 
         Plugin::getInstance()->subscriptions->update((int)$subscription->id, $columns);
@@ -498,7 +498,7 @@ class Ledger
         try {
             $columns = [
                 'paymentStatus' => DonationStatus::Paid->value,
-                'paidAt' => Db::date($paidAt),
+                'paidAt' => Sql::date($paidAt),
             ];
 
             if ($event->transactionRef !== null && $event->transactionRef !== '' && $donation->transactionRef === null) {
@@ -509,7 +509,7 @@ class Ledger
                 $columns['paymentRef'] = $event->paymentRef;
             }
 
-            $rows = Db::update(Tables::DONATIONS, $columns, [
+            $rows = Sql::update(Tables::DONATIONS, $columns, [
                 'id' => $donation->id,
                 'paymentStatus' => DonationStatus::payableValues(),
             ]);
@@ -521,9 +521,9 @@ class Ledger
             }
 
             $number = $receipts->nextNumber($donation->testMode, $paidAt);
-            Db::update(Tables::DONATIONS, [
+            Sql::update(Tables::DONATIONS, [
                 'receiptNumber' => $number,
-                'receiptIssuedAt' => Db::date(new DateTime()),
+                'receiptIssuedAt' => Sql::date(new DateTime()),
             ], ['id' => $donation->id, 'receiptNumber' => null]);
 
             $this->log($donation->id, $event->type->value, $donation->paymentStatus, DonationStatus::Paid->value, $event->source, $event->webhookId, $user?->id, $event->amount, $event->message);
@@ -554,7 +554,7 @@ class Ledger
         }
 
         if ($fresh->subscriptionId !== null && $donor !== null) {
-            Db::update(Tables::SUBSCRIPTIONS, ['donorId' => $donor->id], ['id' => $fresh->subscriptionId, 'donorId' => null], false);
+            Sql::update(Tables::SUBSCRIPTIONS, ['donorId' => $donor->id], ['id' => $fresh->subscriptionId, 'donorId' => null], false);
         }
 
         $this->recompute($fresh);
@@ -571,7 +571,7 @@ class Ledger
 
     private function markFailed(Donation $donation, GatewayEvent $event): string
     {
-        $rows = Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], [
+        $rows = Sql::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], [
             'id' => $donation->id,
             'paymentStatus' => [DonationStatus::Pending->value, DonationStatus::Processing->value],
         ]);
@@ -617,10 +617,10 @@ class Ledger
 
         $to = $cumulative >= $donation->totalAmount ? DonationStatus::Refunded : DonationStatus::PartiallyRefunded;
 
-        $rows = Db::update(Tables::DONATIONS, [
+        $rows = Sql::update(Tables::DONATIONS, [
             'refundedAmount' => $cumulative,
             'paymentStatus' => $donation->paymentStatus === DonationStatus::Disputed->value ? DonationStatus::Disputed->value : $to->value,
-            'refundedAt' => Db::date($event->occurredAt ?? new DateTime()),
+            'refundedAt' => Sql::date($event->occurredAt ?? new DateTime()),
         ], static fn (Builder $q) => $q->where('id', $donation->id)->where('refundedAmount', '<', $cumulative));
 
         if ($rows !== 1) {
@@ -652,7 +652,7 @@ class Ledger
 
     private function flagReview(Donation $donation, string $note, GatewayEvent $event): void
     {
-        Db::update(Tables::DONATIONS, ['needsReview' => true, 'reviewNote' => mb_substr($note, 0, 2000)], ['id' => $donation->id]);
+        Sql::update(Tables::DONATIONS, ['needsReview' => true, 'reviewNote' => mb_substr($note, 0, 2000)], ['id' => $donation->id]);
         $this->log($donation->id, 'review', $donation->paymentStatus, $donation->paymentStatus, $event->source, $event->webhookId, null, $event->amount, $note);
     }
 
@@ -720,18 +720,18 @@ class Ledger
         $renewals = (int)Donation::find()->subscriptionId($subscription->id)->isRenewal()->paid()->count();
         $columns = [
             'renewalCount' => $renewals,
-            'lastPaymentAt' => Db::date($event->occurredAt ?? new DateTime()),
+            'lastPaymentAt' => Sql::date($event->occurredAt ?? new DateTime()),
         ];
 
         if ($event->nextPaymentAt !== null) {
-            $columns['nextPaymentAt'] = Db::date($event->nextPaymentAt);
+            $columns['nextPaymentAt'] = Sql::date($event->nextPaymentAt);
         }
 
         $current = Plugin::getInstance()->subscriptions->getById((int)$subscription->id);
 
         if ($current !== null && !$current->getSubscriptionStatus()->isFinal()) {
             $columns['status'] = SubscriptionStatus::Active->value;
-            $columns['startedAt'] = $current->startedAt !== null ? Db::date($current->startedAt) : $columns['lastPaymentAt'];
+            $columns['startedAt'] = $current->startedAt !== null ? Sql::date($current->startedAt) : $columns['lastPaymentAt'];
         }
 
         Plugin::getInstance()->subscriptions->update((int)$subscription->id, $columns);

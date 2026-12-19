@@ -12,7 +12,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB as LaravelDb;
 
 /**
- * Craft 5's `Db::insert()` and `Db::update()` filled in `dateCreated`, `dateUpdated` and `uid`;
+ * Craft 5's `Sql::insert()` and `Sql::update()` filled in `dateCreated`, `dateUpdated` and `uid`;
  * Laravel's builder doesn't. Every write to a Spare Change table goes through here so none is
  * left to a NOT NULL error, and every ledger update still bumps `dateUpdated`.
  *
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB as LaravelDb;
  * a transition. Every conditional update changes the status column, so a matched row is a changed
  * row on MySQL too.
  */
-final class Db
+final class Sql
 {
     /** Tables with dateCreated, dateUpdated and uid. */
     private const STAMPED = [

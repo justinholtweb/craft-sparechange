@@ -4,40 +4,31 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\web\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use JustinHoltWeb\SpareChange\Plugin;
-use yii\web\Response;
 
 /**
- * `POST /actions/spare-change/webhooks/receive?gateway=stripe` (or `paypal`).
- *
- * Anonymous and without CSRF — gateways can't send a token — which is exactly why
- * {@see \JustinHoltWeb\SpareChange\Services\Webhooks::receive()} verifies the signature on the raw
- * body before anything else, and refuses outright when no secret is configured.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * `POST actions/spare-change/webhooks/receive?gateway=<handle>`, the same URL as in 5.x so the
+ * endpoints registered with Stripe and PayPal keep working. Exempt from CSRF; the gateway's
+ * signature is the authentication ({@see \JustinHoltWeb\SpareChange\Services\Webhooks}).
  */
-class WebhooksController extends Controller
+class WebhooksController
 {
-    protected array|bool|int $allowAnonymous = ['receive'];
-    public $enableCsrfValidation = false;
-
-    public function actionReceive(string $gateway): Response
+    public function receive(Request $request): JsonResponse
     {
-        $this->requirePostRequest();
-
         $headers = [];
 
-        foreach ($this->request->getHeaders()->toArray() as $name => $values) {
-            $headers[strtolower((string)$name)] = is_array($values) ? (string)reset($values) : (string)$values;
+        foreach ($request->headers->all() as $name => $values) {
+            $headers[strtolower((string) $name)] = (string) (is_array($values) ? reset($values) : $values);
         }
 
-        $result = Plugin::getInstance()->webhooks->receive($gateway, $this->request->getRawBody(), $headers);
+        $result = Plugin::getInstance()->webhooks->receive(
+            (string) $request->query('gateway', ''),
+            $request->getContent(),
+            $headers,
+        );
 
-        $response = $this->asJson(['message' => $result['message']]);
-        $response->setStatusCode($result['status']);
-
-        return $response;
+        return response()->json(['message' => $result['message']], $result['status']);
     }
 }

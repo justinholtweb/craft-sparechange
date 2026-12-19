@@ -1,0 +1,3 @@
+{% if canCancel %}
+    <button type="button" class="sc-button" data-sc-action="{{ cpUrl('spare-change/subscriptions/' ~ subscription.id ~ '/cancel') }}" data-sc-error="{{ 'Something went wrong. Please try again.'|t('spare-change') }}" data-sc-confirm="{{ 'Cancel this recurring gift at {gateway}? The donor won’t be charged again.'|t('spare-change', { gateway: subscription.getGatewayName() }) }}" data-sc-reload>{{ 'Cancel recurring gift'|t('spare-change') }}</button>
+{% endif %}

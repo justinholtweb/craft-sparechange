@@ -1,0 +1,5 @@
+{% if canAnonymize %}
+    <div class="sc-actions">
+        <button type="button" class="sc-button" data-sc-action="{{ cpUrl('spare-change/donors/' ~ donor.id ~ '/anonymize') }}" data-sc-error="{{ 'Something went wrong. Please try again.'|t('spare-change') }}" data-sc-confirm="{{ 'Remove this donor’s name, email, phone and address from their record and every donation? Amounts and receipt numbers stay. This can’t be undone.'|t('spare-change') }}" data-sc-reload>{{ 'Anonymize'|t('spare-change') }}</button>
+    </div>
+{% endif %}

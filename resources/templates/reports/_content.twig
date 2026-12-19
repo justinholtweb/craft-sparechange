@@ -1,0 +1,59 @@
+{% macro breakdown(rows, currency, heading) %}
+    {% if rows|length %}
+        <section class="sc-card">
+            <h2>{{ heading }}</h2>
+            <table class="sc-table">
+                <thead><tr><th></th><th>{{ 'Net raised'|t('spare-change') }}</th><th>{{ 'Donations'|t('spare-change') }}</th></tr></thead>
+                <tbody>
+                {% for row in rows %}
+                    <tr><td>{{ row.label ?? row.key }}</td><td>{{ craft.spareChange.money(row.net, currency) }}</td><td>{{ row.count }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    {% endif %}
+{% endmacro %}
+
+<div class="sc-cp">
+    <form method="get" action="{{ reportsUrl }}" class="sc-form">
+        <div class="sc-form__row">
+            <label>{{ 'From'|t('spare-change') }}<input type="date" name="from" value="{{ from|date('Y-m-d') }}"></label>
+            <label>{{ 'To'|t('spare-change') }}<input type="date" name="to" value="{{ to|date('Y-m-d') }}"></label>
+        </div>
+        <div><button type="submit" class="sc-button">{{ 'Show'|t('spare-change') }}</button></div>
+    </form>
+
+    <div class="sc-stats">
+        <div class="sc-card"><div class="sc-stat__label">{{ 'Net raised'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.net, currency) }}</div><div class="sc-stat__note">{{ 'gross {gross}, refunds {refunds}'|t('spare-change', { gross: craft.spareChange.money(summary.gross, currency), refunds: craft.spareChange.money(summary.refunds, currency) }) }}</div></div>
+        <div class="sc-card"><div class="sc-stat__label">{{ 'Donations'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.count }}</div><div class="sc-stat__note">{{ 'average {amount}'|t('spare-change', { amount: craft.spareChange.money(summary.average, currency) }) }}</div></div>
+        <div class="sc-card"><div class="sc-stat__label">{{ 'Donors'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.donors }}</div><div class="sc-stat__note">{{ '{n} first-time'|t('spare-change', { n: summary.newDonors }) }}</div></div>
+        <div class="sc-card"><div class="sc-stat__label">{{ 'Retention'|t('spare-change') }}</div><div class="sc-stat__value">{{ summary.retention is not null ? summary.retention ~ '%' : '—' }}</div><div class="sc-stat__note">{{ 'of the previous period’s donors gave again'|t('spare-change') }}</div></div>
+        <div class="sc-card"><div class="sc-stat__label">{{ 'Monthly recurring'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.mrr, currency) }}</div><div class="sc-stat__note">{{ '{n} recurring gifts in the period'|t('spare-change', { n: summary.recurring }) }}</div></div>
+        <div class="sc-card"><div class="sc-stat__label">{{ 'Fees covered by donors'|t('spare-change') }}</div><div class="sc-stat__value">{{ craft.spareChange.money(summary.fees, currency) }}</div></div>
+    </div>
+
+    <section class="sc-card">
+        <h2>{{ 'By month'|t('spare-change') }}</h2>
+        {% set top = monthly|length ? (max(monthly) ?: 1) : 1 %}
+        <table class="sc-table">
+            <tbody>
+            {% for month, net in monthly %}
+                <tr><td>{{ (month ~ '-01')|date('M Y') }}</td><td>{{ craft.spareChange.money(net, currency) }}</td><td><progress class="sc-meter" max="{{ top }}" value="{{ net }}"></progress></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    {{ _self.breakdown(campaigns, currency, 'By campaign'|t('spare-change')) }}
+    {{ _self.breakdown(funds, currency, 'By fund'|t('spare-change')) }}
+    {{ _self.breakdown(gateways, currency, 'By gateway'|t('spare-change')) }}
+    {{ _self.breakdown(frequencies, currency, 'By frequency'|t('spare-change')) }}
+
+    {% if giftAid %}
+        <section class="sc-card">
+            <h2>{{ 'Gift Aid'|t('spare-change') }}</h2>
+            <p>{{ 'Download this period’s eligible donations in the order HMRC’s claim schedule asks for.'|t('spare-change') }}</p>
+            <a class="sc-button" href="{{ giftAidUrl ~ '?' ~ { from: from|date('Y-m-d'), to: to|date('Y-m-d') }|url_encode }}">{{ 'Download CSV'|t('spare-change') }}</a>
+        </section>
+    {% endif %}
+</div>

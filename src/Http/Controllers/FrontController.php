@@ -4,114 +4,95 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\web\Controller;
+use CraftCms\Cms\View\TemplateMode;
+use CraftCms\Cms\View\TemplateResolver;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
+use JustinHoltWeb\SpareChange\Gateways\Offline;
 use JustinHoltWeb\SpareChange\Helpers\Templates;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\web\assets\frontend\FrontendAsset;
-use yii\web\NotFoundHttpException;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+use function CraftCms\Cms\action_url;
+use function CraftCms\Cms\pageTemplate;
 
 /**
- * The public pages: a campaign, and a donation's thank-you / receipt page.
- *
- * The receipt page is reached only with its signed `access` key. When the donor arrives back from
- * a gateway, the page asks the gateway — with our own credentials — what happened to *this*
- * donation's payment; the query string only says which object to look up. Nothing on this page is
- * marked paid because a browser came back.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * Campaign pages, the thank-you / receipt page and its status poll. All public.
  */
-class FrontController extends Controller
+class FrontController
 {
-    protected array|bool|int $allowAnonymous = true;
-
-    /** A campaign's page (the element route lands here). */
-    public function actionCampaign(int $campaignId): Response
-    {
-        $campaign = Craft::$app->getUrlManager()->getMatchedElement();
-
-        if (!$campaign instanceof Campaign || (int)$campaign->id !== $campaignId) {
-            $campaign = Campaign::find()->id($campaignId)->one();
-        }
-
-        if (!$campaign instanceof Campaign) {
-            throw new NotFoundHttpException();
-        }
-
-        $settings = Plugin::getInstance()->getSettings();
-
-        if ($settings->campaignTemplate !== '' && Craft::$app->getView()->doesTemplateExist($settings->campaignTemplate, \craft\web\View::TEMPLATE_MODE_SITE)) {
-            return $this->renderTemplate($settings->campaignTemplate, ['campaign' => $campaign], \craft\web\View::TEMPLATE_MODE_SITE);
-        }
-
-        return $this->page('campaign', ['campaign' => $campaign]);
-    }
-
-    /** Thank-you page and receipt. */
-    public function actionDonation(string $reference): Response
+    /** A campaign's page: its element route lands here with the campaign. */
+    public function campaign(Campaign $element): Response
     {
         $plugin = Plugin::getInstance();
-        $access = $this->request->getQueryParam('access');
+        $settings = $plugin->getSettings();
+        $plugin->registerFrontendAssets();
 
-        if (!$plugin->receipts->verifyAccess($reference, $access)) {
-            throw new NotFoundHttpException();
+        if ($settings->campaignTemplate !== '' && app(TemplateResolver::class)->exists($settings->campaignTemplate, TemplateMode::Site)) {
+            return response(pageTemplate($settings->campaignTemplate, ['campaign' => $element], TemplateMode::Site));
         }
 
-        $donation = $plugin->donations->getDonationByReference($reference);
+        return response(Templates::page('campaign', ['campaign' => $element, 'settings' => $settings]));
+    }
 
-        if ($donation === null) {
-            throw new NotFoundHttpException();
+    /** Thank-you page and receipt: `<donationPath>/<reference>?access=…`. */
+    public function donation(Request $request, string $reference): Response
+    {
+        $plugin = Plugin::getInstance();
+        $access = $request->query('access');
+
+        if (! $plugin->receipts->verifyAccess($reference, $access)) {
+            abort(404);
         }
 
-        if ($this->request->getQueryParam('sc') === '1' && !$donation->getIsPaid()) {
-            $donation = $this->confirmWithGateway($donation);
+        $donation = $plugin->donations->getDonationByReference($reference) ?? abort(404);
+
+        if ($request->query('sc') === '1' && ! $donation->getIsPaid()) {
+            $donation = $this->confirmWithGateway($request, $donation);
         }
 
         $gateway = $plugin->gateways->getGatewayByHandle($donation->gateway);
 
-        return $this->page($this->request->getQueryParam('print') ? 'receipt' : 'donation', [
+        return $this->page($request->query('print') ? 'receipt' : 'donation', [
             'donation' => $donation,
             'gateway' => $gateway,
-            'instructions' => $gateway instanceof \JustinHoltWeb\SpareChange\Gateways\Offline ? $gateway->getInstructions() : '',
+            'instructions' => $gateway instanceof Offline ? $gateway->getInstructions() : '',
             'organization' => $plugin->notifications->organization(),
-            'statusUrl' => \craft\helpers\UrlHelper::actionUrl('spare-change/front/status', ['reference' => $reference, 'access' => $access]),
+            'statusUrl' => action_url('spare-change/front/status', ['reference' => $reference, 'access' => $access]),
             'printUrl' => $plugin->receipts->printUrl($donation),
             'subscription' => $donation->subscriptionId !== null ? $plugin->subscriptions->getById($donation->subscriptionId) : null,
         ]);
     }
 
     /** The thank-you page polls this while a payment is confirming. */
-    public function actionStatus(string $reference): Response
+    public function status(Request $request): JsonResponse
     {
         $plugin = Plugin::getInstance();
+        $reference = (string) $request->query('reference', '');
 
-        if (!$plugin->receipts->verifyAccess($reference, $this->request->getQueryParam('access'))) {
-            throw new NotFoundHttpException();
+        if (! $plugin->receipts->verifyAccess($reference, $request->query('access'))) {
+            abort(404);
         }
 
-        $donation = $plugin->donations->getDonationByReference($reference);
+        $donation = $plugin->donations->getDonationByReference($reference) ?? abort(404);
 
-        if ($donation === null) {
-            throw new NotFoundHttpException();
-        }
-
-        return $this->asJson([
+        return response()->json([
             'status' => $donation->paymentStatus,
             'paid' => $donation->getIsPaid(),
             'receiptNumber' => $donation->receiptNumber,
         ]);
     }
 
-    // Private Methods
-    // =========================================================================
-
     /**
-     * Asks the gateway about this donation's payment and applies the authenticated answer.
+     * Asks the gateway about this donation's payment and applies its authenticated answer. The
+     * return URL itself proves nothing; only the gateway's answer about the payment stored on the
+     * donation does.
      */
-    private function confirmWithGateway(Donation $donation): Donation
+    private function confirmWithGateway(Request $request, Donation $donation): Donation
     {
         $plugin = Plugin::getInstance();
         $gateway = $plugin->gateways->getGatewayByHandle($donation->gateway);
@@ -121,24 +102,28 @@ class FrontController extends Controller
         }
 
         try {
-            foreach ($gateway->completeReturn($donation, $this->request->getQueryParams()) as $event) {
+            foreach ($gateway->completeReturn($donation, $request->query()) as $event) {
                 $plugin->ledger->apply($event);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // The webhook will still arrive; the page shows "confirming" meanwhile.
-            Craft::warning("Could not confirm {$donation->reference} on return: {$e->getMessage()}", 'spare-change');
+            Log::warning("Spare Change could not confirm {$donation->reference} on return: {$e->getMessage()}");
         }
 
-        return $plugin->donations->getDonationByReference((string)$donation->reference) ?? $donation;
+        return $plugin->donations->getDonationByReference((string) $donation->reference) ?? $donation;
     }
 
-    /** Named `page()`: `Controller::render()` is public, so a private `render()` is a fatal. */
+    /**
+     * A donor's own page (receipt, thank-you): carries a signed link, so never cached.
+     *
+     * @param  array<string, mixed>  $variables
+     */
     private function page(string $template, array $variables): Response
     {
-        Craft::$app->getView()->registerAssetBundle(FrontendAsset::class);
+        $plugin = Plugin::getInstance();
+        $plugin->registerFrontendAssets();
 
-        return $this->renderTemplate(Templates::PREFIX . $template, $variables + [
-            'settings' => Plugin::getInstance()->getSettings(),
-        ], Templates::modeFor(Templates::PREFIX . $template));
+        return response(Templates::page($template, $variables + ['settings' => $plugin->getSettings()]))
+            ->header('Cache-Control', 'private, no-store');
     }
 }

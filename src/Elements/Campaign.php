@@ -7,7 +7,7 @@ namespace JustinHoltWeb\SpareChange\Elements;
 use CraftCms\Cms\Element\Element;
 use CraftCms\Cms\Element\ElementHelper;
 use CraftCms\Cms\FieldLayout\FieldLayout;
-use CraftCms\Cms\Route\ControllerRoute;
+use CraftCms\Cms\Route\ElementRoute;
 use CraftCms\Cms\Support\DateTimeHelper;
 use CraftCms\Cms\Support\Facades\Fields;
 use CraftCms\Cms\Support\Facades\Users;
@@ -48,7 +48,7 @@ use function CraftCms\Cms\t;
  * {@see \JustinHoltWeb\SpareChange\Services\Campaigns::recalculate()}, never incremented, and the
  * element save never writes them. A fundraiser page's gifts also count towards its parent.
  */
-#[Ruleset(CampaignRules::class)]
+#[Ruleset(CampaignRules::class)] // @phpstan-ignore argument.type
 class Campaign extends Element
 {
     public const STATUS_LIVE = 'live';
@@ -634,19 +634,23 @@ class Campaign extends Element
 
     /** Campaign and fundraiser pages render through Spare Change's front controller. */
     #[Override]
-    protected function route(): ControllerRoute|null
+    protected function route(): ElementRoute|null
     {
         if (! $this->previewing && ! in_array($this->getStatus(), [self::STATUS_LIVE, self::STATUS_UPCOMING, self::STATUS_ENDED], true)) {
             return null;
         }
 
-        return new ControllerRoute([FrontController::class, 'campaign']);
+        return new ElementRoute(FrontController::class.'@campaign');
     }
 
+    /**
+     * Craft's own element editor (`edit/{id}`). 5.x's `spare-change/campaigns/{id}` redirects here,
+     * so old bookmarks still land.
+     */
     #[Override]
     protected function cpEditUrl(): ?string
     {
-        return cp_url('spare-change/campaigns/'.$this->getCanonicalId());
+        return ElementHelper::elementEditorUrl($this, false);
     }
 
     #[Override]

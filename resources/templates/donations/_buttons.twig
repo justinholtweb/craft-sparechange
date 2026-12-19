@@ -1,0 +1,17 @@
+{# Secondary actions, posted by resources/js/cp.js. Each names its endpoint and its messages. #}
+{% set base = cpUrl('spare-change/donations/' ~ donation.id) %}
+{% set failed = 'Something went wrong. Please try again.'|t('spare-change') %}
+<div class="sc-actions">
+    {% if canManage and gateway and gateway.isOffline() and donation.paymentStatus in ['pending', 'processing', 'abandoned'] %}
+        <button type="button" class="sc-button sc-button--primary" data-sc-action="{{ base }}/mark-received" data-sc-error="{{ failed }}" data-sc-prompt="{{ 'Mark this gift as received? Add a note (cheque number, date banked) if you like.'|t('spare-change') }}" data-sc-prompt-param="note" data-sc-reload>{{ 'Mark as received'|t('spare-change') }}</button>
+    {% endif %}
+    {% if canManage and donation.getIsPaid() and donation.email %}
+        <button type="button" class="sc-button" data-sc-action="{{ base }}/resend-receipt" data-sc-error="{{ failed }}">{{ 'Resend receipt'|t('spare-change') }}</button>
+    {% endif %}
+    {% if canManage and gateway and not gateway.isOffline() and donation.paymentStatus in ['pending', 'processing', 'failed', 'abandoned'] %}
+        <button type="button" class="sc-button" data-sc-action="{{ base }}/reconcile" data-sc-error="{{ failed }}" data-sc-reload>{{ 'Check with {gateway}'|t('spare-change', { gateway: gateway.getName() }) }}</button>
+    {% endif %}
+    {% if canRefund and donation.paymentStatus in ['paid', 'partiallyRefunded', 'disputed'] %}
+        <button type="button" class="sc-button" data-sc-action="{{ base }}/refund" data-sc-error="{{ failed }}" data-sc-prompt="{{ 'Refund how much? Leave the full amount to refund everything that’s left.'|t('spare-change') }}" data-sc-prompt-default="{{ remaining }}" data-sc-prompt-param="amount" data-sc-confirm="{{ 'This sends money back to the donor through {gateway}. Continue?'|t('spare-change', { gateway: donation.getGatewayName() }) }}" data-sc-reload>{{ 'Refund'|t('spare-change') }}</button>
+    {% endif %}
+</div>

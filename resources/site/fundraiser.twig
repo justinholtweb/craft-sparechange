@@ -7,16 +7,16 @@
 {% block title %}{{ 'Fundraise for {campaign}'|t('spare-change', { campaign: parent.title }) }}{% endblock %}
 
 {% block content %}
-    {% set errors = craft.app.urlManager.getRouteParams().fundraiserErrors ?? {} %}
+    {% set errors = session('fundraiserErrors') ?? {} %}
     <div class="sc-page sc-narrow">
         <div class="sc-card">
             <h1>{{ page ? 'Edit your fundraiser'|t('spare-change') : 'Fundraise for {campaign}'|t('spare-change', { campaign: parent.title }) }}</h1>
-            {% set notice = craft.app.session.getFlash('notice') %}
+            {% set notice = session('success') ?? session('notice') %}
             {% if notice %}<p class="sc-notice sc-notice--success" role="status">{{ notice }}</p>{% endif %}
 
             {% if not user %}
                 <p>{{ 'Create a page of your own, share it with friends and family, and every gift counts towards {campaign}.'|t('spare-change', { campaign: parent.title }) }}</p>
-                <p><a class="sc-button" href="{{ url(craft.app.config.general.getLoginPath() ?: 'login') }}">{{ 'Sign in to start'|t('spare-change') }}</a></p>
+                <p><a class="sc-button" href="{{ craft.spareChange.loginUrl() }}">{{ 'Sign in to start'|t('spare-change') }}</a></p>
             {% else %}
                 {% if pages|length and not page %}
                     <p class="sc-muted">{{ 'Your pages:'|t('spare-change') }}

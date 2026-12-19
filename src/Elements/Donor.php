@@ -30,7 +30,7 @@ use function CraftCms\Cms\t;
  * lifetime figures are recomputed from the ledger (never incremented), so they can be rebuilt
  * at any time and a re-processed webhook cannot inflate them.
  */
-#[Ruleset(DonorRules::class)]
+#[Ruleset(DonorRules::class)] // @phpstan-ignore argument.type
 class Donor extends Element
 {
     /** What a request may set. */

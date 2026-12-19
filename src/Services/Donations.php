@@ -8,7 +8,7 @@ use CraftCms\Cms\Cms;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\User\Elements\User;
 use Illuminate\Support\Facades\Log;
-use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Sql;
 use JustinHoltWeb\SpareChange\Support\Random;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -285,7 +285,7 @@ class Donations
         }
 
         if (!Elements::saveElement($donation)) {
-            return ['donation' => null, 'start' => null, 'errors' => array_map(static fn(array $e) => (string)reset($e), $donation->getErrors())];
+            return ['donation' => null, 'start' => null, 'errors' => array_map(static fn(array $e) => (string)reset($e), $donation->errors()->getMessages())];
         }
 
         if ($subscription !== null) {
@@ -308,14 +308,14 @@ class Donations
                 : $gateway->startPayment($donation, $context);
         } catch (\Throwable $e) {
             Log::error("Could not start a {$gateway->getHandle()} payment for {$donation->reference}: {$e->getMessage()}");
-            Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
+            Sql::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
             $plugin->ledger->log((int)$donation->id, 'start.failed', DonationStatus::Pending->value, DonationStatus::Failed->value, 'system', null, null, null, $e->getMessage());
 
             return ['donation' => $donation, 'start' => null, 'errors' => ['gateway' => t('We couldn’t reach the payment provider. Please try again in a moment.', category: 'spare-change')]];
         }
 
         if ($start->paymentRef !== null) {
-            Db::update(Tables::DONATIONS, ['paymentRef' => $start->paymentRef], ['id' => $donation->id, 'paymentRef' => null]);
+            Sql::update(Tables::DONATIONS, ['paymentRef' => $start->paymentRef], ['id' => $donation->id, 'paymentRef' => null]);
             $donation->paymentRef = $start->paymentRef;
         }
 

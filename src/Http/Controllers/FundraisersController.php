@@ -4,98 +4,93 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\web\Controller;
+use CraftCms\Cms\Http\RespondsWithFlash;
+use CraftCms\Cms\Support\Query;
+use Illuminate\Http\Request;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Helpers\Templates;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\web\assets\frontend\FrontendAsset;
-use yii\web\NotFoundHttpException;
-use yii\web\Response;
+use Symfony\Component\HttpFoundation\Response;
 
+use function CraftCms\Cms\currentUserElement;
 use function CraftCms\Cms\t;
 
 /**
- * Supporters starting and editing their own fundraiser pages (Pro). Signed-in users only.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * Peer-to-peer fundraiser pages (Pro): a signed-in supporter starts or edits their own page
+ * under a campaign that allows them.
  */
-class FundraisersController extends Controller
+class FundraisersController
 {
-    protected array|bool|int $allowAnonymous = ['start'];
+    use RespondsWithFlash;
 
-    public function beforeAction($action): bool
+    public function __construct()
     {
         $plugin = Plugin::getInstance();
 
-        if (!$plugin->allows('fundraisers') || !$plugin->getSettings()->fundraisersEnabled) {
-            throw new NotFoundHttpException();
+        if (! $plugin->allows('fundraisers') || ! $plugin->getSettings()->fundraisersEnabled) {
+            abort(404);
         }
-
-        return parent::beforeAction($action);
     }
 
     /** The start / edit page. Anonymous visitors see a prompt to sign in. */
-    public function actionStart(string $campaignSlug): Response
+    public function start(Request $request, string $campaignSlug): Response
     {
-        $parent = Campaign::find()->slug(\craft\helpers\Db::escapeParam($campaignSlug))->topLevel()->one();
+        $parent = Campaign::find()->slug(Query::escapeParam($campaignSlug))->topLevel()->one();
 
-        if ($parent === null || !$parent->allowFundraisers) {
-            throw new NotFoundHttpException();
+        if ($parent === null || ! $parent->allowFundraisers) {
+            abort(404);
         }
 
-        $user = Craft::$app->getUser()->getIdentity();
+        $user = currentUserElement();
         $page = null;
-        $pageId = $this->request->getQueryParam('page');
+        $pageId = $request->query('page');
 
-        if ($user !== null && $pageId !== null && ctype_digit((string)$pageId)) {
-            $page = Campaign::find()->id((int)$pageId)->parentId($parent->id)->ownerId($user->id)->status(null)->one();
+        if ($user !== null && is_string($pageId) && ctype_digit($pageId)) {
+            $page = Campaign::find()->id((int) $pageId)->parentId($parent->id)->ownerId($user->id)->status(null)->one();
         }
 
-        Craft::$app->getView()->registerAssetBundle(FrontendAsset::class);
+        Plugin::getInstance()->registerFrontendAssets();
 
-        return $this->renderTemplate(Templates::PREFIX . 'fundraiser', [
+        return response(Templates::page('fundraiser', [
             'parent' => $parent,
             'page' => $page,
             'user' => $user,
             'pages' => $user !== null ? Campaign::find()->parentId($parent->id)->ownerId($user->id)->status(null)->all() : [],
             'settings' => Plugin::getInstance()->getSettings(),
-        ], Templates::modeFor(Templates::PREFIX . 'fundraiser'));
+        ]))->header('Cache-Control', 'private, no-store');
     }
 
-    public function actionSave(): ?Response
+    public function save(Request $request): Response
     {
-        $this->requirePostRequest();
-        $this->requireLogin();
+        $user = currentUserElement() ?? abort(403);
+        $parent = Campaign::find()->id((int) $request->input('campaign'))->topLevel()->one();
 
-        $user = Craft::$app->getUser()->getIdentity();
-        $parent = Campaign::find()->id((int)$this->request->getRequiredBodyParam('campaign'))->topLevel()->one();
-
-        if ($parent === null || $user === null) {
-            throw new NotFoundHttpException();
+        // The same gate as the start page; Fundraisers::save() checks it again for new pages.
+        if ($parent === null || ! $parent->allowFundraisers) {
+            abort(404);
         }
 
         $page = null;
-        $pageId = $this->request->getBodyParam('page');
+        $pageId = $request->input('page');
 
         if ($pageId !== null && $pageId !== '') {
-            $page = Campaign::find()->id((int)$pageId)->parentId($parent->id)->status(null)->one();
+            $page = Campaign::find()->id((int) $pageId)->parentId($parent->id)->status(null)->one();
 
             if ($page === null || $page->ownerId !== $user->id) {
-                throw new NotFoundHttpException();
+                abort(404);
             }
         }
 
         $result = Plugin::getInstance()->fundraisers->save($parent, $user, [
-            'title' => $this->request->getBodyParam('title'),
-            'story' => $this->request->getBodyParam('story'),
-            'goal' => $this->request->getBodyParam('goal'),
+            'title' => $request->input('title'),
+            'story' => $request->input('story'),
+            'goal' => $request->input('goal'),
         ], $page);
 
         if ($result['errors'] !== []) {
-            Craft::$app->getUrlManager()->setRouteParams(['fundraiserErrors' => $result['errors']]);
-
-            return $this->asFailure(reset($result['errors']) ?: t('Couldn’t save your page.', category: 'spare-change'));
+            return $this->asFailure(reset($result['errors']) ?: t('Couldn’t save your page.', category: 'spare-change'), [
+                'fundraiserErrors' => $result['errors'],
+            ]);
         }
 
         $saved = $result['page'];

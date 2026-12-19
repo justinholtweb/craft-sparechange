@@ -4,52 +4,38 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Http\Controllers;
 
-use craft\helpers\ElementHelper;
-use craft\web\Controller;
+use CraftCms\Cms\Element\ElementHelper;
+use CraftCms\Cms\Element\Validation\ElementRules;
+use CraftCms\Cms\Support\Facades\Drafts;
+use CraftCms\Cms\Support\Facades\Sites;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
-use JustinHoltWeb\SpareChange\Plugin;
-use yii\web\ForbiddenHttpException;
-use yii\web\Response;
+use JustinHoltWeb\SpareChange\Http\Controllers\Concerns\BuildsScreens;
+use RuntimeException;
 
-/**
- * The campaigns index, and "New campaign" (a fresh draft opened in Craft's own element editor).
- *
- * @author Justin Holt
- * @since 5.0.0
- */
-class CampaignsController extends Controller
+/** "New campaign": an unpublished draft, opened in Craft's own element editor. */
+class CampaignsController
 {
-    public function actionIndex(): Response
-    {
-        if (!Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_MANAGE_CAMPAIGNS)) {
-            $this->requirePermission(Plugin::PERMISSION_VIEW_DONATIONS);
-        }
+    use BuildsScreens;
 
-        return $this->renderTemplate('spare-change/campaigns/_index', [
-            'canCreate' => Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_MANAGE_CAMPAIGNS),
-        ]);
-    }
-
-    public function actionCreate(): Response
+    public function create(Request $request): RedirectResponse
     {
-        $this->requirePermission(Plugin::PERMISSION_MANAGE_CAMPAIGNS);
-        $user = static::currentUser();
-        $campaign = new Campaign();
+        $user = $this->user();
+        $campaign = new Campaign;
         $campaign->enabled = true;
-        $campaign->siteId = Craft::$app->getSites()->getPrimarySite()->id;
+        $campaign->siteId = Sites::getPrimarySite()->id;
 
-        if ($user === null || !Craft::$app->getElements()->canSave($campaign, $user)) {
-            throw new ForbiddenHttpException('User not authorized to create campaigns.');
-        }
+        abort_unless($campaign->canSave($user), 403, 'User not authorized to create campaigns.');
 
-        $campaign->title = $this->request->getParam('title');
+        $campaign->title = is_string($title = $request->query('title')) ? $title : null;
         $campaign->slug = ElementHelper::tempSlug();
-        $campaign->setScenario(Campaign::SCENARIO_ESSENTIALS);
+        $campaign->ruleset->useScenario(ElementRules::SCENARIO_ESSENTIALS);
 
-        if (!Craft::$app->getDrafts()->saveElementAsDraft($campaign, $user->id, markAsSaved: false)) {
-            throw new \RuntimeException('Couldn’t create a campaign: ' . implode(', ', $campaign->getFirstErrors()));
+        if (! Drafts::saveElementAsDraft($campaign, $user->id, markAsSaved: false)) {
+            throw new RuntimeException('Couldn’t create a campaign: '.implode(', ', $campaign->errors()->all()));
         }
 
-        return $this->redirect($campaign->getCpEditUrl());
+        return redirect($campaign->getCpEditUrl());
     }
 }
