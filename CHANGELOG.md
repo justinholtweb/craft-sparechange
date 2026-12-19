@@ -27,7 +27,7 @@ dependency on the Yii 2 adapter. Craft 6 is in beta, and so is this release. Upd
 
 - The element editor sets only what a person may edit: a campaign's totals, parent and owner, a donation's payment state and amounts, and a donor's account link and totals can't be set from a request.
 
-## 5.0.0 - Unreleased
+## 5.0.0 - 2026-12-19
 
 ### Added
 
