@@ -7,7 +7,7 @@ settings carry over: Spare Change's tables are unchanged.
 > **Beta.** Spare Change 6 is in beta, like Craft 6 itself. Test the upgrade on a copy of your site
 > before relying on it in production. Spare Change 5 remains the stable release for Craft 5.
 
-> **No Commerce mode yet.** Craft Commerce 6 has no tagged release, so Spare Change 6.0.0-beta.1
+> **No Commerce mode yet.** Craft Commerce 6 has no tagged release, so Spare Change 6.0.0-beta.2
 > leaves Commerce mode out. Donations already recorded through Commerce stay in the ledger with
 > their receipts. A form that used Commerce mode shows a notice instead of taking gifts until
 > Commerce mode returns. If you depend on it, stay on Spare Change 5.

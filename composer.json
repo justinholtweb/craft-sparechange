@@ -2,7 +2,7 @@
     "name": "justinholtweb/craft-spare-change",
     "description": "Donations and fundraising for Craft CMS 6 — donation forms, campaigns with goals, a donor ledger, numbered receipts, Stripe, PayPal and offline gifts, recurring giving, tributes, funds, annual statements and peer-to-peer pages.",
     "type": "craft-plugin",
-    "version": "6.0.0-beta.1",
+    "version": "6.0.0-beta.2",
     "homepage": "https://justinholt.com/plugins/craft-spare-change",
     "keywords": [
         "craft",

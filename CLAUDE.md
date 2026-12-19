@@ -7,7 +7,7 @@ native Craft 6 port: **Laravel only — no `craftcms/yii2-adapter`, no `yiisoft/
 this branch is the worktree `~/Sites/craft6-ports/craft-spare-change`. Fixes that apply to both go on
 `main` first. `docs/plan.md` has the positioning and the load-bearing decisions.
 
-- **Package** `justinholtweb/craft-spare-change` 6.0.0-beta.1 · **Namespace** `JustinHoltWeb\SpareChange`
+- **Package** `justinholtweb/craft-spare-change` 6.0.0-beta.2 · **Namespace** `JustinHoltWeb\SpareChange`
   · **Handle** `spare-change` · **Class** `JustinHoltWeb\SpareChange\Plugin`
 - **Craft** `^6.0.0-beta.1` · **PHP** `^8.5` · no other runtime dependencies (Guzzle comes with Laravel)
 - **Schema** 6.0.0 (tables unchanged from 5.x) · `$minVersionRequired = '5.0.0'`

@@ -1,6 +1,6 @@
 # Release Notes for Spare Change
 
-## Unreleased
+## 6.0.0-beta.2 - 2026-12-19
 
 ### Changed
 

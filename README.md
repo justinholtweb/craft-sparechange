@@ -4,7 +4,7 @@
 
 <p align="center">Donations and fundraising for Craft CMS 6.</p>
 
-> **Beta.** This is the Craft 6 version, 6.0.0-beta.1, on the `6.0.0` branch. Craft 6 is in beta, and so is this. Spare Change 5 on `main` is the release for Craft 5. Upgrading? See [UPGRADING.md](UPGRADING.md).
+> **Beta.** This is the Craft 6 version, 6.0.0-beta.2, on the `6.0.0` branch. Craft 6 is in beta, and so is this. Spare Change 5 on `main` is the release for Craft 5. Upgrading? See [UPGRADING.md](UPGRADING.md).
 
 ---
 
