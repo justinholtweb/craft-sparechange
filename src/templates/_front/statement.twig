@@ -21,7 +21,8 @@
             {% if statement.count %}
                 <div class="sc-table-wrap">
                     <table class="sc-table">
-                        <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Receipt'|t('spare-change') }}</th><th>{{ 'Campaign / fund'|t('spare-change') }}</th><th class="num">{{ 'Amount'|t('spare-change') }}</th></tr></thead>
+                        <caption class="sc-visually-hidden">{{ 'Gifts in {year}'|t('spare-change', { year: statement.year }) }}</caption>
+                        <thead><tr><th scope="col">{{ 'Date'|t('spare-change') }}</th><th scope="col">{{ 'Receipt'|t('spare-change') }}</th><th scope="col">{{ 'Campaign / fund'|t('spare-change') }}</th><th scope="col" class="num">{{ 'Amount'|t('spare-change') }}</th></tr></thead>
                         <tbody>
                         {% for donation in statement.donations %}
                             <tr>
@@ -37,7 +38,7 @@
                         </tbody>
                         <tfoot>
                         {% for total in statement.totals %}
-                            <tr><th colspan="3">{{ 'Total'|t('spare-change') }}</th><th class="num">{{ total.formatted }}</th></tr>
+                            <tr><th scope="row" colspan="3">{{ 'Total'|t('spare-change') }}</th><th class="num">{{ total.formatted }}</th></tr>
                         {% endfor %}
                         </tfoot>
                     </table>

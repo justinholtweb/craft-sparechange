@@ -46,7 +46,7 @@
     <h2>{{ 'Donations'|t('spare-change') }}</h2>
     {% if donations|length %}
         <table class="data fullwidth">
-            <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Amount'|t('spare-change') }}</th><th>{{ 'Campaign'|t('spare-change') }}</th><th>{{ 'Status'|t('app') }}</th><th>{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
+            <thead><tr><th scope="col">{{ 'Date'|t('spare-change') }}</th><th scope="col">{{ 'Amount'|t('spare-change') }}</th><th scope="col">{{ 'Campaign'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t('app') }}</th><th scope="col">{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
             <tbody>
             {% for donation in donations %}
                 <tr>
@@ -66,6 +66,7 @@
     {% if subscriptions|length %}
         <h2>{{ 'Recurring gifts'|t('spare-change') }}</h2>
         <table class="data fullwidth">
+            <thead><tr><th scope="col">{{ 'Gift'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t('app') }}</th><th scope="col">{{ 'Gateway'|t('spare-change') }}</th></tr></thead>
             <tbody>
             {% for subscription in subscriptions %}
                 <tr>
@@ -80,18 +81,18 @@
 {% endblock %}
 
 {% block details %}
-    <div class="meta read-only">
-        <div class="data"><h5 class="heading">{{ 'Lifetime giving'|t('spare-change') }}</h5><div class="value">{{ donor.getLifetime() }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Donations'|t('spare-change') }}</h5><div class="value">{{ donor.donationCount }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'First gift'|t('spare-change') }}</h5><div class="value">{{ donor.firstDonationAt ? donor.firstDonationAt|date('short') : '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Last gift'|t('spare-change') }}</h5><div class="value">{{ donor.lastDonationAt ? donor.lastDonationAt|date('short') : '—' }}</div></div>
+    <dl class="meta read-only">
+        <div class="data"><dt class="heading">{{ 'Lifetime giving'|t('spare-change') }}</dt><dd class="value">{{ donor.getLifetime() }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Donations'|t('spare-change') }}</dt><dd class="value">{{ donor.donationCount }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'First gift'|t('spare-change') }}</dt><dd class="value">{{ donor.firstDonationAt ? donor.firstDonationAt|date('short') : '—' }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Last gift'|t('spare-change') }}</dt><dd class="value">{{ donor.lastDonationAt ? donor.lastDonationAt|date('short') : '—' }}</dd></div>
         {% set user = donor.getUser() %}
-        <div class="data"><h5 class="heading">{{ 'User'|t('app') }}</h5><div class="value">{% if user %}<a href="{{ user.cpEditUrl }}">{{ user.username }}</a>{% else %}—{% endif %}</div></div>
-        {% if donor.giftAidDeclaredAt %}<div class="data"><h5 class="heading">{{ 'Gift Aid'|t('spare-change') }}</h5><div class="value">{{ 'Declared {date}'|t('spare-change', { date: donor.giftAidDeclaredAt|date('short') }) }}</div></div>{% endif %}
+        <div class="data"><dt class="heading">{{ 'User'|t('app') }}</dt><dd class="value">{% if user %}<a href="{{ user.cpEditUrl }}">{{ user.username }}</a>{% else %}—{% endif %}</dd></div>
+        {% if donor.giftAidDeclaredAt %}<div class="data"><dt class="heading">{{ 'Gift Aid'|t('spare-change') }}</dt><dd class="value">{{ 'Declared {date}'|t('spare-change', { date: donor.giftAidDeclaredAt|date('short') }) }}</dd></div>{% endif %}
         {% for year in years %}
-            {% if loop.first %}<div class="data"><h5 class="heading">{{ 'Statements'|t('spare-change') }}</h5><div class="value">{% endif %}
-            <a href="{{ craft.app.plugins.getPlugin('spare-change').statements.statementUrl(donor, year) }}" target="_blank" rel="noopener">{{ year }}</a>{% if not loop.last %}, {% endif %}
-            {% if loop.last %}</div></div>{% endif %}
+            {% if loop.first %}<div class="data"><dt class="heading">{{ 'Statements'|t('spare-change') }}</dt><dd class="value">{% endif %}
+            <a href="{{ craft.app.plugins.getPlugin('spare-change').statements.statementUrl(donor, year) }}" target="_blank" rel="noopener">{{ year }}<span class="visually-hidden"> ({{ 'opens in a new tab'|t('spare-change') }})</span></a>{% if not loop.last %}, {% endif %}
+            {% if loop.last %}</dd></div>{% endif %}
         {% endfor %}
-    </div>
+    </dl>
 {% endblock %}

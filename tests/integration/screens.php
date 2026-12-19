@@ -313,8 +313,9 @@ screen('a submission without a CSRF token is refused', function() use ($anon, $c
 
     return $code === 400 ? true : "HTTP $code";
 });
-screen('a submission faster than a human is refused and creates nothing', function() use ($post) {
-    [$code] = $post([]);
+screen('a submission faster than a human is refused and creates nothing', function() use ($post, $plugin) {
+    // A freshly signed render time: the page fetched above can be over two seconds old by now.
+    [$code] = $post(['sc-ts' => $plugin->spam->timestampValue()]);
     $created = Donation::find()->email('chk-screens-form@example.test')->exists();
 
     return !$created && $code !== 302 ? true : "HTTP $code";

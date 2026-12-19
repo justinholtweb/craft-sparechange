@@ -49,18 +49,20 @@
     });
   }
 
-  function mountPaymentElement(container, publishableKey, clientSecret, returnUrl, button, errorBox) {
+  function mountPaymentElement(container, publishableKey, clientSecret, returnUrl, button, errorBox, failedText) {
     return loadStripe().then(function (StripeCtor) {
       var stripe = StripeCtor(publishableKey);
       var elements = stripe.elements({ clientSecret: clientSecret });
       elements.create('payment').mount(container);
       container.hidden = false;
       button.hidden = false;
+      // The details step just disappeared from under the keyboard: move focus to what replaced it.
+      container.focus();
       button.addEventListener('click', function () {
         button.disabled = true;
         stripe.confirmPayment({ elements: elements, confirmParams: { return_url: returnUrl } }).then(function (result) {
           if (result.error) {
-            errorBox.textContent = result.error.message || 'Your payment could not be completed.';
+            errorBox.textContent = result.error.message || failedText;
             errorBox.hidden = false;
             button.disabled = false;
           }
@@ -79,6 +81,12 @@
     var feeBox = $(form, '[data-sc-fee]');
     var errorBox = $(form, '[data-sc-error]');
     var submit = $(form, '[type="submit"]');
+    var messages = config.messages || {};
+    var tributeToggle = $(form, '[data-sc-tribute-toggle]');
+
+    // After a failed post, the summary of what to fix is where focus belongs.
+    var summary = $(form, '[data-sc-error-summary]');
+    if (summary) { summary.focus(); }
 
     function value(name) {
       var checked = $(form, '[name="' + name + '"]:checked');
@@ -120,8 +128,10 @@
       });
 
       var tribute = $(form, '[data-sc-tribute-fields]');
-      var tributeToggle = $(form, '[data-sc-tribute-toggle]');
-      if (tribute && tributeToggle) { tribute.hidden = !tributeToggle.checked; }
+      if (tribute && tributeToggle) {
+        tribute.hidden = !tributeToggle.checked;
+        tributeToggle.setAttribute('aria-expanded', tributeToggle.checked ? 'true' : 'false');
+      }
 
       var giftAid = $(form, '[data-sc-gift-aid]');
       if (giftAid) { giftAid.hidden = currency !== 'GBP'; }
@@ -163,17 +173,17 @@
         credentials: 'same-origin'
       }).then(function (response) { return response.json(); }).then(function (data) {
         if (!data.success) {
-          var messages = Object.keys(data.errors || {}).map(function (k) { return data.errors[k]; });
-          if (errorBox) { errorBox.textContent = messages.join(' ') || 'Please check your donation.'; errorBox.hidden = false; }
+          var problems = Object.keys(data.errors || {}).map(function (k) { return data.errors[k]; });
+          if (errorBox) { errorBox.textContent = problems.join(' ') || messages.check || ''; errorBox.hidden = false; }
           submit.disabled = false;
           return null;
         }
         if (data.redirect) { window.location.href = data.redirect; return null; }
         $$(form, '[data-sc-step="details"]').forEach(function (el) { el.hidden = true; });
         submit.hidden = true;
-        return mountPaymentElement($(form, '[data-sc-payment-element]'), stripe.publishableKey, data.clientSecret, data.returnUrl, $(form, '[data-sc-confirm]'), errorBox);
+        return mountPaymentElement($(form, '[data-sc-payment-element]'), stripe.publishableKey, data.clientSecret, data.returnUrl, $(form, '[data-sc-confirm]'), errorBox, messages.failed || '');
       }).catch(function () {
-        if (errorBox) { errorBox.textContent = 'Something went wrong. Please try again.'; errorBox.hidden = false; }
+        if (errorBox) { errorBox.textContent = messages.error || ''; errorBox.hidden = false; }
         submit.disabled = false;
       });
     });
@@ -190,7 +200,11 @@
           if (data.paid || data.status === 'failed') { clearInterval(timer); window.location.reload(); }
         })
         .catch(function () {});
-      if (tries > 40) { clearInterval(timer); }
+      if (tries > 40) {
+        clearInterval(timer);
+        var slow = box.getAttribute('data-sc-slow');
+        if (slow) { box.textContent = slow; }
+      }
     }, 3000);
   }
 
@@ -201,7 +215,8 @@
       box.getAttribute('data-sc-secret'),
       box.getAttribute('data-sc-return'),
       $(box, '[data-sc-confirm]'),
-      $(box, '[data-sc-error]')
+      $(box, '[data-sc-error]'),
+      box.getAttribute('data-sc-failed') || ''
     );
   }
 

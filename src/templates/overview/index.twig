@@ -31,6 +31,7 @@
         <div class="pane sc-review">
             <h2>{{ 'Needs review'|t('spare-change') }}</h2>
             <table class="data fullwidth">
+                <thead><tr><th scope="col">{{ 'Donation'|t('spare-change') }}</th><th scope="col">{{ 'Amount'|t('spare-change') }}</th><th scope="col">{{ 'Note'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for donation in review %}
                     <tr>
@@ -48,7 +49,7 @@
         <h2>{{ 'Live campaigns'|t('spare-change') }}</h2>
         {% if campaigns|length %}
             <table class="data fullwidth">
-                <thead><tr><th>{{ 'Campaign'|t('spare-change') }}</th><th>{{ 'Raised'|t('spare-change') }}</th><th>{{ 'Goal'|t('spare-change') }}</th><th>{{ 'Ends'|t('spare-change') }}</th></tr></thead>
+                <thead><tr><th scope="col">{{ 'Campaign'|t('spare-change') }}</th><th scope="col">{{ 'Raised'|t('spare-change') }}</th><th scope="col">{{ 'Goal'|t('spare-change') }}</th><th scope="col">{{ 'Ends'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for campaign in campaigns %}
                     <tr>
@@ -56,7 +57,7 @@
                         <td>{{ campaign.getRaised() }}</td>
                         <td>
                             {% if campaign.getGoal() > 0 %}
-                                <progress class="sc-meter" max="100" value="{{ campaign.getPercent() }}"></progress>
+                                <progress class="sc-meter" max="100" value="{{ campaign.getPercent() }}" aria-hidden="true"></progress>
                                 {{ campaign.getPercent(false) }}% {{ 'of {goal}'|t('spare-change', { goal: campaign.getGoalLabel() }) }}
                             {% else %}—{% endif %}
                         </td>
@@ -74,6 +75,7 @@
         <h2>{{ 'Latest donations'|t('spare-change') }}</h2>
         {% if recent|length %}
             <table class="data fullwidth">
+                <thead><tr><th scope="col">{{ 'Donor'|t('spare-change') }}</th><th scope="col">{{ 'Amount'|t('spare-change') }}</th><th scope="col">{{ 'Campaign'|t('spare-change') }}</th><th scope="col">{{ 'Date'|t('spare-change') }}</th></tr></thead>
                 <tbody>
                 {% for donation in recent %}
                     <tr>

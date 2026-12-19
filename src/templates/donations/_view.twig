@@ -41,17 +41,17 @@
         <h2>{{ 'Gift'|t('spare-change') }}</h2>
         <table class="data fullwidth">
             <tbody>
-            <tr><th>{{ 'Gift'|t('spare-change') }}</th><td>{{ donation.getAmountFormatted() }}</td></tr>
-            {% if donation.feeAmount > 0 %}<tr><th>{{ 'Fees covered by the donor'|t('spare-change') }}</th><td>{{ donation.getFeeFormatted() }}</td></tr>{% endif %}
-            <tr><th>{{ 'Charged'|t('spare-change') }}</th><td><strong>{{ donation.getTotalFormatted() }}</strong></td></tr>
-            {% if donation.refundedAmount > 0 %}<tr><th>{{ 'Refunded'|t('spare-change') }}</th><td>{{ donation.getRefundedFormatted() }}</td></tr>{% endif %}
-            {% if donation.currency != donation.baseCurrency %}<tr><th>{{ 'In {currency}'|t('spare-change', { currency: donation.baseCurrency }) }}</th><td>{{ craft.spareChange.money(donation.baseAmount, donation.baseCurrency) }} <span class="light">@ {{ donation.exchangeRate }}</span></td></tr>{% endif %}
-            <tr><th>{{ 'Frequency'|t('spare-change') }}</th><td>{{ donation.getFrequencyLabel() }}{% if donation.isRenewal %} · {{ 'renewal'|t('spare-change') }}{% endif %}{% if subscription %} · <a href="{{ url('spare-change/subscriptions/' ~ subscription.id) }}">{{ subscription.getSummary() }}</a>{% endif %}</td></tr>
-            <tr><th>{{ 'Campaign'|t('spare-change') }}</th><td>{% set campaign = donation.getCampaign() %}{% if campaign %}<a href="{{ campaign.cpEditUrl }}">{{ campaign.title }}</a>{% else %}—{% endif %}</td></tr>
-            {% if donation.fundUid %}<tr><th>{{ 'Fund'|t('spare-change') }}</th><td>{{ donation.getFundName() }}</td></tr>{% endif %}
-            {% if donation.getTributeLabel() %}<tr><th>{{ 'Dedication'|t('spare-change') }}</th><td>{{ donation.getTributeLabel() }}{% if donation.tributeRecipientEmail %} · {{ 'card to {email}'|t('spare-change', { email: donation.tributeRecipientEmail }) }}{% if donation.tributeSentAt %} ({{ 'sent'|t('spare-change') }}){% endif %}{% endif %}</td></tr>{% endif %}
-            {% if donation.giftAid %}<tr><th>{{ 'Gift Aid'|t('spare-change') }}</th><td>{{ 'Declared'|t('spare-change') }}</td></tr>{% endif %}
-            {% if donation.comment %}<tr><th>{{ 'Comment'|t('spare-change') }}</th><td>{{ donation.comment }}</td></tr>{% endif %}
+            <tr><th scope="row">{{ 'Gift'|t('spare-change') }}</th><td>{{ donation.getAmountFormatted() }}</td></tr>
+            {% if donation.feeAmount > 0 %}<tr><th scope="row">{{ 'Fees covered by the donor'|t('spare-change') }}</th><td>{{ donation.getFeeFormatted() }}</td></tr>{% endif %}
+            <tr><th scope="row">{{ 'Charged'|t('spare-change') }}</th><td><strong>{{ donation.getTotalFormatted() }}</strong></td></tr>
+            {% if donation.refundedAmount > 0 %}<tr><th scope="row">{{ 'Refunded'|t('spare-change') }}</th><td>{{ donation.getRefundedFormatted() }}</td></tr>{% endif %}
+            {% if donation.currency != donation.baseCurrency %}<tr><th scope="row">{{ 'In {currency}'|t('spare-change', { currency: donation.baseCurrency }) }}</th><td>{{ craft.spareChange.money(donation.baseAmount, donation.baseCurrency) }} <span class="light">@ {{ donation.exchangeRate }}</span></td></tr>{% endif %}
+            <tr><th scope="row">{{ 'Frequency'|t('spare-change') }}</th><td>{{ donation.getFrequencyLabel() }}{% if donation.isRenewal %} · {{ 'renewal'|t('spare-change') }}{% endif %}{% if subscription %} · <a href="{{ url('spare-change/subscriptions/' ~ subscription.id) }}">{{ subscription.getSummary() }}</a>{% endif %}</td></tr>
+            <tr><th scope="row">{{ 'Campaign'|t('spare-change') }}</th><td>{% set campaign = donation.getCampaign() %}{% if campaign %}<a href="{{ campaign.cpEditUrl }}">{{ campaign.title }}</a>{% else %}—{% endif %}</td></tr>
+            {% if donation.fundUid %}<tr><th scope="row">{{ 'Fund'|t('spare-change') }}</th><td>{{ donation.getFundName() }}</td></tr>{% endif %}
+            {% if donation.getTributeLabel() %}<tr><th scope="row">{{ 'Dedication'|t('spare-change') }}</th><td>{{ donation.getTributeLabel() }}{% if donation.tributeRecipientEmail %} · {{ 'card to {email}'|t('spare-change', { email: donation.tributeRecipientEmail }) }}{% if donation.tributeSentAt %} ({{ 'sent'|t('spare-change') }}){% endif %}{% endif %}</td></tr>{% endif %}
+            {% if donation.giftAid %}<tr><th scope="row">{{ 'Gift Aid'|t('spare-change') }}</th><td>{{ 'Declared'|t('spare-change') }}</td></tr>{% endif %}
+            {% if donation.comment %}<tr><th scope="row">{{ 'Comment'|t('spare-change') }}</th><td>{{ donation.comment }}</td></tr>{% endif %}
             </tbody>
         </table>
     </div>
@@ -78,17 +78,17 @@
 {% endblock %}
 
 {% block details %}
-    <div class="meta read-only">
-        <div class="data"><h5 class="heading">{{ 'Status'|t('app') }}</h5><div class="value"><span class="status-label {{ donation.getStatusColor() }}"><span class="status {{ donation.getStatusColor() }}"></span><span class="status-label-text">{{ donation.getStatusLabel() }}</span></span></div></div>
-        <div class="data"><h5 class="heading">{{ 'Receipt'|t('spare-change') }}</h5><div class="value">{% if donation.receiptNumber %}<a href="{{ printUrl }}" target="_blank" rel="noopener">{{ donation.receiptNumber }}</a>{% else %}—{% endif %}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Donor'|t('spare-change') }}</h5><div class="value">{% set donor = donation.getDonor() %}{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}{{ donation.getDonorName() }}{% endif %}</div></div>
-        {% if donation.email %}<div class="data"><h5 class="heading">{{ 'Email'|t('app') }}</h5><div class="value">{{ donation.email }}</div></div>{% endif %}
-        <div class="data"><h5 class="heading">{{ 'Gateway'|t('spare-change') }}</h5><div class="value">{{ donation.getGatewayName() }}</div></div>
-        {% if donation.paymentRef %}<div class="data"><h5 class="heading">{{ 'Payment'|t('spare-change') }}</h5><div class="value sc-mono">{{ donation.paymentRef }}</div></div>{% endif %}
-        {% if donation.transactionRef %}<div class="data"><h5 class="heading">{{ 'Transaction'|t('spare-change') }}</h5><div class="value sc-mono">{{ donation.transactionRef }}</div></div>{% endif %}
-        {% if donation.commerceOrderId %}<div class="data"><h5 class="heading">{{ 'Commerce order'|t('spare-change') }}</h5><div class="value"><a href="{{ url('commerce/orders/' ~ donation.commerceOrderId) }}">#{{ donation.commerceOrderId }}</a></div></div>{% endif %}
-        <div class="data"><h5 class="heading">{{ 'Created'|t('app') }}</h5><div class="value">{{ donation.dateCreated|datetime('short') }}</div></div>
-        {% if donation.paidAt %}<div class="data"><h5 class="heading">{{ 'Paid'|t('spare-change') }}</h5><div class="value">{{ donation.paidAt|datetime('short') }}</div></div>{% endif %}
-        <div class="data"><h5 class="heading">{{ 'Donor’s page'|t('spare-change') }}</h5><div class="value"><a href="{{ receiptUrl }}" target="_blank" rel="noopener">{{ 'Open'|t('spare-change') }}</a></div></div>
-    </div>
+    <dl class="meta read-only">
+        <div class="data"><dt class="heading">{{ 'Status'|t('app') }}</dt><dd class="value"><span class="status-label {{ donation.getStatusColor() }}"><span class="status {{ donation.getStatusColor() }}"></span><span class="status-label-text">{{ donation.getStatusLabel() }}</span></span></dd></div>
+        <div class="data"><dt class="heading">{{ 'Receipt'|t('spare-change') }}</dt><dd class="value">{% if donation.receiptNumber %}<a href="{{ printUrl }}" target="_blank" rel="noopener">{{ donation.receiptNumber }}<span class="visually-hidden"> ({{ 'opens in a new tab'|t('spare-change') }})</span></a>{% else %}—{% endif %}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Donor'|t('spare-change') }}</dt><dd class="value">{% set donor = donation.getDonor() %}{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}{{ donation.getDonorName() }}{% endif %}</dd></div>
+        {% if donation.email %}<div class="data"><dt class="heading">{{ 'Email'|t('app') }}</dt><dd class="value">{{ donation.email }}</dd></div>{% endif %}
+        <div class="data"><dt class="heading">{{ 'Gateway'|t('spare-change') }}</dt><dd class="value">{{ donation.getGatewayName() }}</dd></div>
+        {% if donation.paymentRef %}<div class="data"><dt class="heading">{{ 'Payment'|t('spare-change') }}</dt><dd class="value sc-mono">{{ donation.paymentRef }}</dd></div>{% endif %}
+        {% if donation.transactionRef %}<div class="data"><dt class="heading">{{ 'Transaction'|t('spare-change') }}</dt><dd class="value sc-mono">{{ donation.transactionRef }}</dd></div>{% endif %}
+        {% if donation.commerceOrderId %}<div class="data"><dt class="heading">{{ 'Commerce order'|t('spare-change') }}</dt><dd class="value"><a href="{{ url('commerce/orders/' ~ donation.commerceOrderId) }}">#{{ donation.commerceOrderId }}</a></dd></div>{% endif %}
+        <div class="data"><dt class="heading">{{ 'Created'|t('app') }}</dt><dd class="value">{{ donation.dateCreated|datetime('short') }}</dd></div>
+        {% if donation.paidAt %}<div class="data"><dt class="heading">{{ 'Paid'|t('spare-change') }}</dt><dd class="value">{{ donation.paidAt|datetime('short') }}</dd></div>{% endif %}
+        <div class="data"><dt class="heading">{{ 'Donor’s page'|t('spare-change') }}</dt><dd class="value"><a href="{{ receiptUrl }}" target="_blank" rel="noopener">{{ 'Open'|t('spare-change') }}<span class="visually-hidden"> ({{ 'opens in a new tab'|t('spare-change') }})</span></a></dd></div>
+    </dl>
 {% endblock %}

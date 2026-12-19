@@ -9,7 +9,7 @@
 {% block content %}
     {% if forms|length %}
         <table class="data fullwidth">
-            <thead><tr><th>{{ 'Name'|t('app') }}</th><th>{{ 'Handle'|t('app') }}</th><th>{{ 'Currency'|t('spare-change') }}</th><th>{{ 'Payments'|t('spare-change') }}</th><th></th></tr></thead>
+            <thead><tr><th scope="col">{{ 'Name'|t('app') }}</th><th scope="col">{{ 'Handle'|t('app') }}</th><th scope="col">{{ 'Currency'|t('spare-change') }}</th><th scope="col">{{ 'Payments'|t('spare-change') }}</th><th scope="col"><span class="visually-hidden">{{ 'Actions'|t('spare-change') }}</span></th></tr></thead>
             <tbody>
             {% for form in forms %}
                 <tr>
@@ -17,7 +17,7 @@
                     <td><code>{{ form.handle }}</code></td>
                     <td>{{ form.currency }}</td>
                     <td>{{ form.paymentMode == 'commerce' ? 'Commerce cart'|t('spare-change') : 'Spare Change gateways'|t('spare-change') }}</td>
-                    <td class="thin"><button type="button" class="btn small" data-sc-action="spare-change/forms/delete" data-sc-params="{{ { uid: form.uid }|json_encode }}" data-sc-confirm="{{ 'Delete “{name}”? Past donations keep their history.'|t('spare-change', { name: form.name }) }}" data-sc-reload>{{ 'Delete'|t('app') }}</button></td>
+                    <td class="thin"><button type="button" class="btn small" data-sc-action="spare-change/forms/delete" data-sc-params="{{ { uid: form.uid }|json_encode }}" data-sc-confirm="{{ 'Delete “{name}”? Past donations keep their history.'|t('spare-change', { name: form.name }) }}" data-sc-reload>{{ 'Delete'|t('app') }}<span class="visually-hidden"> {{ form.name }}</span></button></td>
                 </tr>
             {% endfor %}
             </tbody>

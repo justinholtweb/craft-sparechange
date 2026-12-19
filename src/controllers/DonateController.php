@@ -97,7 +97,7 @@ class DonateController extends Controller
 
         Craft::$app->getUrlManager()->setRouteParams([
             'spareChangeErrors' => $errors,
-            'spareChangeValues' => array_intersect_key($input, array_flip(['amount', 'customAmount', 'frequency', 'currency', 'gateway', 'firstName', 'lastName', 'email', 'phone', 'comment', 'fund'])),
+            'spareChangeValues' => array_intersect_key($input, array_flip(['amount', 'customAmount', 'frequency', 'currency', 'gateway', 'firstName', 'lastName', 'email', 'phone', 'address', 'comment', 'fund', 'tribute', 'anonymous', 'giftAid', 'coverFees'])),
         ]);
         $this->setFailFlash(reset($errors) ?: Craft::t('spare-change', 'Please check your donation and try again.'));
 

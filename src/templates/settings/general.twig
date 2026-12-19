@@ -74,9 +74,10 @@
     <hr>
     <h2>{{ 'Edition'|t('spare-change') }}</h2>
     <table class="data sc-feature-table">
+        <thead><tr><th scope="col">{{ 'Feature'|t('spare-change') }}</th><th scope="col">{{ 'Edition'|t('spare-change') }}</th></tr></thead>
         <tbody>
         {% for feature, on in features %}
-            <tr><td>{{ feature|replace('/([A-Z])/', ' $1')|lower|capitalize }}</td><td>{{ on ? 'Included'|t('spare-change') : 'Pro'|t('spare-change') }}</td></tr>
+            <tr><th scope="row">{{ feature|replace('/([A-Z])/', ' $1')|lower|capitalize }}</th><td>{{ on ? 'Included'|t('spare-change') : 'Pro'|t('spare-change') }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

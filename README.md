@@ -42,3 +42,5 @@ Then go to **Spare Change → Settings → Gateways**, add your Stripe and/or Pa
 ## Documentation
 
 See [`docs/`](docs): installation, configuration, gateways and webhooks, templates and the Twig API, recurring giving, privacy, FAQ and troubleshooting.
+
+[ACCESSIBILITY.md](ACCESSIBILITY.md) covers what the public pages and the control panel do for accessibility (target WCAG 2.2 AA), what has been checked, and what hasn't yet.

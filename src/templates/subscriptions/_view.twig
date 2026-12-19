@@ -14,7 +14,7 @@
     {% set donations = subscription.getDonations() %}
     {% if donations|length %}
         <table class="data fullwidth">
-            <thead><tr><th>{{ 'Date'|t('spare-change') }}</th><th>{{ 'Amount'|t('spare-change') }}</th><th>{{ 'Status'|t('app') }}</th><th>{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
+            <thead><tr><th scope="col">{{ 'Date'|t('spare-change') }}</th><th scope="col">{{ 'Amount'|t('spare-change') }}</th><th scope="col">{{ 'Status'|t('app') }}</th><th scope="col">{{ 'Receipt'|t('spare-change') }}</th></tr></thead>
             <tbody>
             {% for donation in donations %}
                 <tr>
@@ -34,15 +34,15 @@
 {% block details %}
     {% set donor = subscription.getDonor() %}
     {% set campaign = subscription.getCampaign() %}
-    <div class="meta read-only">
-        <div class="data"><h5 class="heading">{{ 'Status'|t('app') }}</h5><div class="value"><span class="status-label {{ subscription.getStatusColor() }}"><span class="status {{ subscription.getStatusColor() }}"></span><span class="status-label-text">{{ subscription.getStatusLabel() }}</span></span></div></div>
-        <div class="data"><h5 class="heading">{{ 'Donor'|t('spare-change') }}</h5><div class="value">{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}—{% endif %}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Campaign'|t('spare-change') }}</h5><div class="value">{{ campaign.title ?? '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Gateway'|t('spare-change') }}</h5><div class="value">{{ subscription.getGatewayName() }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Gateway ID'|t('spare-change') }}</h5><div class="value sc-mono">{{ subscription.gatewaySubscriptionRef ?? '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Started'|t('spare-change') }}</h5><div class="value">{{ subscription.startedAt ? subscription.startedAt|date('short') : '—' }}</div></div>
-        <div class="data"><h5 class="heading">{{ 'Next payment'|t('spare-change') }}</h5><div class="value">{{ subscription.nextPaymentAt and subscription.getIsLive() ? subscription.nextPaymentAt|date('short') : '—' }}</div></div>
-        {% if subscription.failureCount %}<div class="data"><h5 class="heading">{{ 'Failed payments'|t('spare-change') }}</h5><div class="value">{{ subscription.failureCount }}</div></div>{% endif %}
-        {% if subscription.cancelledAt %}<div class="data"><h5 class="heading">{{ 'Ended'|t('spare-change') }}</h5><div class="value">{{ subscription.cancelledAt|date('short') }}</div></div>{% endif %}
-    </div>
+    <dl class="meta read-only">
+        <div class="data"><dt class="heading">{{ 'Status'|t('app') }}</dt><dd class="value"><span class="status-label {{ subscription.getStatusColor() }}"><span class="status {{ subscription.getStatusColor() }}"></span><span class="status-label-text">{{ subscription.getStatusLabel() }}</span></span></dd></div>
+        <div class="data"><dt class="heading">{{ 'Donor'|t('spare-change') }}</dt><dd class="value">{% if donor %}<a href="{{ donor.cpEditUrl }}">{{ donor.getName() }}</a>{% else %}—{% endif %}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Campaign'|t('spare-change') }}</dt><dd class="value">{{ campaign.title ?? '—' }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Gateway'|t('spare-change') }}</dt><dd class="value">{{ subscription.getGatewayName() }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Gateway ID'|t('spare-change') }}</dt><dd class="value sc-mono">{{ subscription.gatewaySubscriptionRef ?? '—' }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Started'|t('spare-change') }}</dt><dd class="value">{{ subscription.startedAt ? subscription.startedAt|date('short') : '—' }}</dd></div>
+        <div class="data"><dt class="heading">{{ 'Next payment'|t('spare-change') }}</dt><dd class="value">{{ subscription.nextPaymentAt and subscription.getIsLive() ? subscription.nextPaymentAt|date('short') : '—' }}</dd></div>
+        {% if subscription.failureCount %}<div class="data"><dt class="heading">{{ 'Failed payments'|t('spare-change') }}</dt><dd class="value">{{ subscription.failureCount }}</dd></div>{% endif %}
+        {% if subscription.cancelledAt %}<div class="data"><dt class="heading">{{ 'Ended'|t('spare-change') }}</dt><dd class="value">{{ subscription.cancelledAt|date('short') }}</dd></div>{% endif %}
+    </dl>
 {% endblock %}

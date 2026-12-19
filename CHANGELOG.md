@@ -1,5 +1,18 @@
 # Release Notes for Spare Change
 
+## Unreleased
+
+### Changed
+
+- An accessibility pass against WCAG 2.2 AA, recorded in `ACCESSIBILITY.md`. On the donation form, each error is tied to its field, a summary links to each one and takes focus, required fields are marked, and the custom amount's limits are shown. Control borders and focus rings meet 3:1, and the chosen amount and frequency stay visible in forced-colours modes.
+- The donation form's script messages are translated.
+- Control panel tables have header rows, buttons in a row name what they act on, and report bars are labelled.
+
+### Fixed
+
+- A donation form refused by the server, for example with a missing email, showed a 404 page instead of the form with its errors. It now posts to the page it's on.
+- A refused donation form kept the amount and the donor's name and email but dropped their address, dedication, Gift Aid declaration and cover-the-fees choice. It now keeps everything.
+
 ## 5.0.0 - 2026-12-19
 
 ### Added

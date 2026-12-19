@@ -4,7 +4,7 @@
 {% set goal = campaign.getGoal() %}
 <div class="sc-progress">
     {% if goal > 0 %}
-        <div class="sc-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ campaign.getPercent() }}" aria-label="{{ 'Progress towards the goal'|t('spare-change') }}">
+        <div class="sc-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ campaign.getPercent() }}" aria-label="{{ 'Progress towards the goal'|t('spare-change') }}" aria-valuetext="{{ '{percent}% of {goal}'|t('spare-change', { percent: campaign.getPercent(false), goal: campaign.getGoalLabel() }) }}">
             <span class="sc-progress__fill" style="width: {{ campaign.getPercent() }}%"></span>
         </div>
     {% endif %}
