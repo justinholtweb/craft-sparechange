@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use CraftCms\Cms\Support\Str;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
 use craft\helpers\ArrayHelper;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
-use craft\helpers\StringHelper;
 use JustinHoltWeb\SpareChange\Models\DonationForm;
 
 use function CraftCms\Cms\t;
@@ -24,7 +24,7 @@ use function CraftCms\Cms\t;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Forms extends Component
+class Forms
 {
     // Constants
     // =========================================================================
@@ -52,7 +52,7 @@ class Forms extends Component
             return $this->_forms;
         }
 
-        $config = Craft::$app->getProjectConfig()->get(self::CONFIG_KEY) ?? [];
+        $config = ProjectConfig::get(self::CONFIG_KEY) ?? [];
         $forms = [];
 
         foreach ((array)$config as $uid => $data) {
@@ -100,8 +100,8 @@ class Forms extends Component
             return false;
         }
 
-        $form->uid ??= StringHelper::UUID();
-        Craft::$app->getProjectConfig()->set(self::CONFIG_KEY . '.' . $form->uid, $form->getConfig(), "Save donation form “{$form->handle}”");
+        $form->uid ??= (string) Str::uuid();
+        ProjectConfig::set(self::CONFIG_KEY . '.' . $form->uid, $form->getConfig(), "Save donation form “{$form->handle}”");
         $this->_forms = null;
 
         return true;
@@ -113,7 +113,7 @@ class Forms extends Component
             return false;
         }
 
-        Craft::$app->getProjectConfig()->remove(self::CONFIG_KEY . '.' . $form->uid, "Delete donation form “{$form->handle}”");
+        ProjectConfig::remove(self::CONFIG_KEY . '.' . $form->uid, "Delete donation form “{$form->handle}”");
         $this->_forms = null;
 
         return true;
@@ -143,7 +143,7 @@ class Forms extends Component
      */
     public function register(DonationForm $form): void
     {
-        $form->uid ??= StringHelper::UUID();
+        $form->uid ??= (string) Str::uuid();
         $this->_runtime[$form->handle] = $form;
         $this->_forms = null;
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways;
 
+use Illuminate\Support\Facades\Log;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Gateways\Http\GatewayHttpException;
@@ -335,7 +336,7 @@ class PayPal extends BaseGateway
                     'webhook_event' => $payload,
                 ], $testMode);
             } catch (GatewayHttpException $e) {
-                Craft::warning('PayPal signature check failed to run: ' . $e->getMessage(), 'spare-change');
+                Log::warning('PayPal signature check failed to run: ' . $e->getMessage());
                 continue;
             }
 

@@ -6,21 +6,17 @@ namespace JustinHoltWeb\SpareChange\Events;
 
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Models\GatewayEvent;
-use yii\base\Event;
 
 /**
- * Fired by the ledger after a donation changes state (paid, refunded, failed …).
- *
- * @author Justin Holt
- * @since 5.0.0
+ * Something the ledger did to a donation. Listen for the subclasses with `Event::listen()`.
  */
-class DonationEvent extends Event
+abstract class DonationEvent
 {
-    public ?Donation $donation = null;
-
-    /** The status before the change. */
-    public ?string $fromStatus = null;
-
-    /** The gateway fact that caused it, when there was one. */
-    public ?GatewayEvent $gatewayEvent = null;
+    public function __construct(
+        public readonly Donation $donation,
+        /** The payment status before the change. */
+        public readonly ?string $fromStatus = null,
+        /** What the gateway (or a staff member) proved. */
+        public readonly ?GatewayEvent $gatewayEvent = null,
+    ) {}
 }

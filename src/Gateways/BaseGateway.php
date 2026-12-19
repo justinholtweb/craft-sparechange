@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Gateways;
 
+use Illuminate\Database\UniqueConstraintViolationException;
+use CraftCms\Cms\Support\Str;
 use craft\db\Query;
-use craft\helpers\Db;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Gateways\Http\TransportInterface;
@@ -124,7 +126,7 @@ abstract class BaseGateway implements GatewayInterface
     {
         $value = (new Query())
             ->select(['value'])
-            ->from(Table::GATEWAY_CACHE)
+            ->from(Tables::GATEWAY_CACHE)
             ->where(['gateway' => $this->getHandle(), 'cacheKey' => $key])
             ->scalar();
 
@@ -133,23 +135,23 @@ abstract class BaseGateway implements GatewayInterface
 
     protected function cacheSet(string $key, string $value): void
     {
-        $now = Db::prepareDateForDb(new DateTime());
+        $now = Db::date(new DateTime());
         $where = ['gateway' => $this->getHandle(), 'cacheKey' => $key];
 
-        if ((new Query())->from(Table::GATEWAY_CACHE)->where($where)->exists()) {
-            Db::update(Table::GATEWAY_CACHE, ['value' => $value, 'dateUpdated' => $now], $where, [], false);
+        if ((new Query())->from(Tables::GATEWAY_CACHE)->where($where)->exists()) {
+            Db::update(Tables::GATEWAY_CACHE, ['value' => $value, 'dateUpdated' => $now], $where, [], false);
 
             return;
         }
 
         try {
-            Db::insert(Table::GATEWAY_CACHE, $where + [
+            Db::insert(Tables::GATEWAY_CACHE, $where + [
                 'value' => $value,
                 'dateCreated' => $now,
                 'dateUpdated' => $now,
-                'uid' => \craft\helpers\StringHelper::UUID(),
+                'uid' => (string) Str::uuid(),
             ]);
-        } catch (\yii\db\IntegrityException) {
+        } catch (UniqueConstraintViolationException) {
             // Another request cached it first; theirs is as good as ours.
         }
     }

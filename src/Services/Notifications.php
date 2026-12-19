@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use Illuminate\Support\Facades\Log;
 use craft\helpers\Queue;
 use craft\models\SystemMessage;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -17,6 +17,7 @@ use JustinHoltWeb\SpareChange\Plugin;
 
 use function CraftCms\Cms\t;
 
+use function CraftCms\Cms\cp_url;
 /**
  * Donation email, as Craft system messages (Utilities → System Messages) so every letter can be
  * reworded without touching a template file.
@@ -28,7 +29,7 @@ use function CraftCms\Cms\t;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Notifications extends Component
+class Notifications
 {
     // Constants
     // =========================================================================
@@ -112,7 +113,7 @@ class Notifications extends Component
             && !$donation->isRenewal
         ) {
             $rows = \craft\helpers\Db::update(\JustinHoltWeb\SpareChange\Database\Tables::DONATIONS, [
-                'tributeSentAt' => \craft\helpers\Db::prepareDateForDb(new \DateTime()),
+                'tributeSentAt' => \craft\helpers\Db::date(new \DateTime()),
             ], ['id' => $donation->id, 'tributeSentAt' => null], [], false);
 
             if ($rows === 1) {
@@ -187,7 +188,7 @@ class Notifications extends Component
         try {
             return Craft::$app->getMailer()->composeFromKey($key, $variables)->setTo($to)->send();
         } catch (\Throwable $e) {
-            Craft::error("Could not send $key to a donor: {$e->getMessage()}", 'spare-change');
+            Log::error("Could not send $key to a donor: {$e->getMessage()}");
 
             return false;
         }
@@ -221,7 +222,7 @@ class Notifications extends Component
             'comment' => (string)$donation->comment,
             'gateway' => $donation->getGatewayName(),
             'instructions' => $gateway instanceof Offline ? $gateway->getInstructions() : '',
-            'cpUrl' => (string)\craft\helpers\UrlHelper::cpUrl('spare-change/donations/' . $donation->id),
+            'cpUrl' => (string)cp_url('spare-change/donations/' . $donation->id),
             'test' => $donation->testMode,
         ];
     }

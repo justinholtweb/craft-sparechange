@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
 use craft\db\Query;
-use craft\helpers\Db;
-use craft\helpers\UrlHelper;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use DateTimeZone;
 use JustinHoltWeb\SpareChange\Elements\Donation;
@@ -17,6 +15,7 @@ use JustinHoltWeb\SpareChange\Helpers\Money;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
 
+use function CraftCms\Cms\site_url;
 /**
  * Annual giving statements (Pro): one page per donor per calendar year, for their tax return.
  *
@@ -28,7 +27,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Statements extends Component
+class Statements
 {
     // Public Methods
     // =========================================================================
@@ -90,7 +89,7 @@ class Statements extends Component
     {
         $path = trim(Plugin::getInstance()->getSettings()->portalPath, '/') . '/statement/' . $year;
 
-        return UrlHelper::siteUrl($path, ['donor' => $donor->id, Receipts::ACCESS_PARAM => $this->accessKey((int)$donor->id, $year)]);
+        return site_url($path, ['donor' => $donor->id, Receipts::ACCESS_PARAM => $this->accessKey((int)$donor->id, $year)]);
     }
 
     public function accessKey(int $donorId, int $year): string
@@ -115,11 +114,11 @@ class Statements extends Component
         $donorIds = (new Query())
             ->select(['donorId'])
             ->distinct()
-            ->from(Table::DONATIONS)
+            ->from(Tables::DONATIONS)
             ->where(['testMode' => false, 'paymentStatus' => DonationStatus::countingValues()])
             ->andWhere(['not', ['donorId' => null]])
-            ->andWhere(['>=', 'paidAt', Db::prepareDateForDb($from)])
-            ->andWhere(['<', 'paidAt', Db::prepareDateForDb($to)])
+            ->andWhere(['>=', 'paidAt', Db::date($from)])
+            ->andWhere(['<', 'paidAt', Db::date($to)])
             ->column();
 
         $sent = 0;

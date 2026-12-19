@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use CraftCms\Cms\Support\Facades\Elements;
 use craft\elements\User;
 use craft\helpers\ElementHelper;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
@@ -24,7 +24,7 @@ use function CraftCms\Cms\t;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Fundraisers extends Component
+class Fundraisers
 {
     // Constants
     // =========================================================================
@@ -106,7 +106,7 @@ class Fundraisers extends Component
             $page->slug = ElementHelper::generateSlug($title . ' ' . ($user->firstName ?: $user->username));
         }
 
-        if (!Craft::$app->getElements()->saveElement($page)) {
+        if (!Elements::saveElement($page)) {
             return ['page' => $page, 'errors' => array_map(static fn(array $e) => (string)reset($e), $page->getErrors())];
         }
 

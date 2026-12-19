@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\UniqueConstraintViolationException;
 use craft\db\Query;
-use craft\helpers\Db;
+use JustinHoltWeb\SpareChange\Database\Db;
 use craft\helpers\Json;
 use DateTime;
 use JustinHoltWeb\SpareChange\Gateways\WebhookVerificationException;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
-use yii\db\IntegrityException;
 
 /**
  * The webhook ledger: verify, record once, process once.
@@ -32,7 +32,7 @@ use yii\db\IntegrityException;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Webhooks extends Component
+class Webhooks
 {
     // Constants
     // =========================================================================
@@ -63,7 +63,7 @@ class Webhooks extends Component
         try {
             ['payload' => $payload, 'testMode' => $testMode] = $gateway->verifyWebhook($body, $headers);
         } catch (WebhookVerificationException $e) {
-            Craft::warning("Refused a {$gatewayHandle} webhook: {$e->getMessage()}", 'spare-change');
+            Log::warning("Refused a {$gatewayHandle} webhook: {$e->getMessage()}");
 
             return ['status' => $e->httpStatus, 'message' => $e->getMessage(), 'id' => null];
         }
@@ -74,10 +74,10 @@ class Webhooks extends Component
             return ['status' => 400, 'message' => 'No event id.', 'id' => null];
         }
 
-        $now = Db::prepareDateForDb(new DateTime());
+        $now = Db::date(new DateTime());
 
         try {
-            Db::insert(Table::WEBHOOKS, [
+            Db::insert(Tables::WEBHOOKS, [
                 'gateway' => $gatewayHandle,
                 'eventId' => mb_substr($eventId, 0, 255),
                 'eventType' => mb_substr($gateway->getWebhookEventType($payload), 0, 128),
@@ -86,9 +86,9 @@ class Webhooks extends Component
                 'payload' => $body,
                 'dateReceived' => $now,
             ]);
-            $id = (int)Craft::$app->getDb()->getLastInsertID(Table::WEBHOOKS);
-        } catch (IntegrityException) {
-            $existing = (new Query())->from(Table::WEBHOOKS)->where(['gateway' => $gatewayHandle, 'eventId' => $eventId])->one();
+            $id = (int)Craft::$app->getDb()->getLastInsertID(Tables::WEBHOOKS);
+        } catch (UniqueConstraintViolationException) {
+            $existing = (new Query())->from(Tables::WEBHOOKS)->where(['gateway' => $gatewayHandle, 'eventId' => $eventId])->one();
             $id = (int)($existing['id'] ?? 0);
 
             if ($existing === null || $existing['status'] !== self::STATUS_FAILED) {
@@ -106,7 +106,7 @@ class Webhooks extends Component
      */
     public function process(int $id): array
     {
-        $claimed = Db::update(Table::WEBHOOKS, [
+        $claimed = Db::update(Tables::WEBHOOKS, [
             'status' => self::STATUS_PROCESSING,
             'attempts' => new \yii\db\Expression('[[attempts]] + 1'),
         ], ['id' => $id, 'status' => [self::STATUS_RECEIVED, self::STATUS_FAILED]]);
@@ -115,7 +115,7 @@ class Webhooks extends Component
             return ['status' => 200, 'message' => 'Already being processed.', 'id' => $id];
         }
 
-        $row = (new Query())->from(Table::WEBHOOKS)->where(['id' => $id])->one();
+        $row = (new Query())->from(Tables::WEBHOOKS)->where(['id' => $id])->one();
         $gateway = Plugin::getInstance()->gateways->getGatewayByHandle((string)$row['gateway']);
         $payload = Json::decodeIfJson((string)$row['payload']);
 
@@ -134,7 +134,7 @@ class Webhooks extends Component
                 $outcomes[] = $event->type->value . ': ' . Plugin::getInstance()->ledger->apply($event);
             }
         } catch (\Throwable $e) {
-            Craft::error("Webhook {$id} failed: {$e->getMessage()}", 'spare-change');
+            Log::error("Webhook {$id} failed: {$e->getMessage()}");
             Craft::$app->getErrorHandler()->logException($e);
             $this->finish($id, self::STATUS_FAILED, $e->getMessage());
 
@@ -154,15 +154,15 @@ class Webhooks extends Component
      */
     public function retry(?int $id = null): int
     {
-        $stale = Db::prepareDateForDb((new DateTime())->modify('-10 minutes'));
+        $stale = Db::date((new DateTime())->modify('-10 minutes'));
 
-        Db::update(Table::WEBHOOKS, ['status' => self::STATUS_FAILED], [
+        Db::update(Tables::WEBHOOKS, ['status' => self::STATUS_FAILED], [
             'and',
             ['status' => self::STATUS_PROCESSING],
             ['<', 'dateUpdated', $stale],
         ]);
 
-        $query = (new Query())->select(['id'])->from(Table::WEBHOOKS)->where(['status' => self::STATUS_FAILED])->orderBy(['id' => SORT_ASC]);
+        $query = (new Query())->select(['id'])->from(Tables::WEBHOOKS)->where(['status' => self::STATUS_FAILED])->orderBy(['id' => SORT_ASC]);
 
         if ($id !== null) {
             $query->andWhere(['id' => $id]);
@@ -186,7 +186,7 @@ class Webhooks extends Component
     {
         $query = (new Query())
             ->select(['id', 'gateway', 'eventId', 'eventType', 'testMode', 'status', 'attempts', 'error', 'dateReceived', 'dateProcessed'])
-            ->from(Table::WEBHOOKS)
+            ->from(Tables::WEBHOOKS)
             ->orderBy(['id' => SORT_DESC])
             ->limit($limit);
 
@@ -202,10 +202,10 @@ class Webhooks extends Component
      */
     public function prune(int $days): int
     {
-        return Db::update(Table::WEBHOOKS, ['payload' => null], [
+        return Db::update(Tables::WEBHOOKS, ['payload' => null], [
             'and',
             ['status' => [self::STATUS_PROCESSED, self::STATUS_IGNORED]],
-            ['<', 'dateReceived', Db::prepareDateForDb((new DateTime())->modify("-$days days"))],
+            ['<', 'dateReceived', Db::date((new DateTime())->modify("-$days days"))],
             ['not', ['payload' => null]],
         ]);
     }
@@ -215,10 +215,10 @@ class Webhooks extends Component
 
     private function finish(int $id, string $status, ?string $note): void
     {
-        Db::update(Table::WEBHOOKS, [
+        Db::update(Tables::WEBHOOKS, [
             'status' => $status,
             'error' => $note !== null ? mb_substr($note, 0, 2000) : null,
-            'dateProcessed' => Db::prepareDateForDb(new DateTime()),
+            'dateProcessed' => Db::date(new DateTime()),
         ], ['id' => $id]);
     }
 }

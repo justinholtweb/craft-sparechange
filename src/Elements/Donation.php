@@ -465,6 +465,23 @@ class Donation extends Element
         return false;
     }
 
+    /**
+     * What a request may set on a donation: the donor's contact details and the review flag.
+     * Payment state, amounts and references belong to the ledger; Craft 5's `safe` rules kept
+     * them out of a post, and Craft 6's editor sets every posted attribute, so this does.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    #[Override]
+    public function setAttributesFromRequest(array $values): void
+    {
+        if ($this->anonymizedAt !== null) {
+            $values = array_intersect_key($values, array_flip(['needsReview', 'reviewNote']));
+        }
+
+        parent::setAttributesFromRequest(array_intersect_key($values, array_flip(self::PROFILE_COLUMNS)));
+    }
+
     #[Override]
     public function afterSave(bool $isNew): void
     {

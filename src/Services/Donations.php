@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use Illuminate\Support\Facades\Log;
+use CraftCms\Cms\Support\Facades\Elements;
 use craft\elements\User;
-use craft\helpers\StringHelper;
-use craft\helpers\UrlHelper;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
@@ -27,6 +26,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
 
 use function CraftCms\Cms\t;
 
+use function CraftCms\Cms\site_url;
 /**
  * Turning a public form submission into a pending donation and a gateway hand-off.
  *
@@ -41,7 +41,7 @@ use function CraftCms\Cms\t;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Donations extends Component
+class Donations
 {
     // Constants
     // =========================================================================
@@ -284,7 +284,7 @@ class Donations extends Component
             $donation->subscriptionId = $subscription->id;
         }
 
-        if (!Craft::$app->getElements()->saveElement($donation)) {
+        if (!Elements::saveElement($donation)) {
             return ['donation' => null, 'start' => null, 'errors' => array_map(static fn(array $e) => (string)reset($e), $donation->getErrors())];
         }
 
@@ -307,15 +307,15 @@ class Donations extends Component
                 ? $gateway->startSubscription($donation, $subscription, $context)
                 : $gateway->startPayment($donation, $context);
         } catch (\Throwable $e) {
-            Craft::error("Could not start a {$gateway->getHandle()} payment for {$donation->reference}: {$e->getMessage()}", 'spare-change');
-            \craft\helpers\Db::update(Table::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
+            Log::error("Could not start a {$gateway->getHandle()} payment for {$donation->reference}: {$e->getMessage()}");
+            \craft\helpers\Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
             $plugin->ledger->log((int)$donation->id, 'start.failed', DonationStatus::Pending->value, DonationStatus::Failed->value, 'system', null, null, null, $e->getMessage());
 
             return ['donation' => $donation, 'start' => null, 'errors' => ['gateway' => t('We couldn’t reach the payment provider. Please try again in a moment.', category: 'spare-change')]];
         }
 
         if ($start->paymentRef !== null) {
-            \craft\helpers\Db::update(Table::DONATIONS, ['paymentRef' => $start->paymentRef], ['id' => $donation->id, 'paymentRef' => null]);
+            \craft\helpers\Db::update(Tables::DONATIONS, ['paymentRef' => $start->paymentRef], ['id' => $donation->id, 'paymentRef' => null]);
             $donation->paymentRef = $start->paymentRef;
         }
 
@@ -370,7 +370,7 @@ class Donations extends Component
             'isAnonymous' => !empty($attributes['isAnonymous']),
         ]);
 
-        if (!Craft::$app->getElements()->saveElement($donation)) {
+        if (!Elements::saveElement($donation)) {
             throw new \InvalidArgumentException(implode(' ', $donation->getFirstErrors()));
         }
 
@@ -539,13 +539,13 @@ class Donations extends Component
     {
         if (is_string($url) && $url !== '') {
             $host = parse_url($url, PHP_URL_HOST);
-            $siteHost = parse_url(UrlHelper::siteUrl(), PHP_URL_HOST);
+            $siteHost = parse_url(site_url(), PHP_URL_HOST);
 
             if ((str_starts_with($url, '/') && !str_starts_with($url, '//')) || ($host !== null && $host === $siteHost)) {
-                return UrlHelper::siteUrl(ltrim((string)parse_url($url, PHP_URL_PATH), '/'));
+                return site_url(ltrim((string)parse_url($url, PHP_URL_PATH), '/'));
             }
         }
 
-        return $donation->getCampaign()?->getUrl() ?? UrlHelper::siteUrl();
+        return $donation->getCampaign()?->getUrl() ?? site_url();
     }
 }

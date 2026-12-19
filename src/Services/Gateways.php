@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
 use JustinHoltWeb\SpareChange\Events\RegisterGatewaysEvent;
 use JustinHoltWeb\SpareChange\Gateways\GatewayInterface;
 use JustinHoltWeb\SpareChange\Gateways\Http\GuzzleTransport;
@@ -21,7 +20,7 @@ use JustinHoltWeb\SpareChange\Plugin;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Gateways extends Component
+class Gateways
 {
     // Constants
     // =========================================================================

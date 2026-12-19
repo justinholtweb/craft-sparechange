@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use CraftCms\Cms\Support\Str;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
 use craft\helpers\ArrayHelper;
-use craft\helpers\StringHelper;
 use JustinHoltWeb\SpareChange\Models\Fund;
 
 use function CraftCms\Cms\t;
@@ -17,7 +17,7 @@ use function CraftCms\Cms\t;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Funds extends Component
+class Funds
 {
     // Constants
     // =========================================================================
@@ -47,7 +47,7 @@ class Funds extends Component
 
         $funds = [];
 
-        foreach ((array)(Craft::$app->getProjectConfig()->get(self::CONFIG_KEY) ?? []) as $uid => $data) {
+        foreach ((array)(ProjectConfig::get(self::CONFIG_KEY) ?? []) as $uid => $data) {
             if (is_array($data)) {
                 $fund = new Fund();
                 $fund->setAttributes($data, false);
@@ -95,8 +95,8 @@ class Funds extends Component
             return false;
         }
 
-        $fund->uid ??= StringHelper::UUID();
-        Craft::$app->getProjectConfig()->set(self::CONFIG_KEY . '.' . $fund->uid, $fund->getConfig(), "Save fund “{$fund->handle}”");
+        $fund->uid ??= (string) Str::uuid();
+        ProjectConfig::set(self::CONFIG_KEY . '.' . $fund->uid, $fund->getConfig(), "Save fund “{$fund->handle}”");
         $this->_funds = null;
 
         return true;
@@ -108,7 +108,7 @@ class Funds extends Component
             return false;
         }
 
-        Craft::$app->getProjectConfig()->remove(self::CONFIG_KEY . '.' . $fund->uid, "Delete fund “{$fund->handle}”");
+        ProjectConfig::remove(self::CONFIG_KEY . '.' . $fund->uid, "Delete fund “{$fund->handle}”");
         $this->_funds = null;
 
         return true;
@@ -120,7 +120,7 @@ class Funds extends Component
      */
     public function register(Fund $fund): void
     {
-        $fund->uid ??= StringHelper::UUID();
+        $fund->uid ??= (string) Str::uuid();
         $this->_runtime[$fund->handle] = $fund;
         $this->_funds = null;
     }

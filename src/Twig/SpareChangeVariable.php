@@ -17,6 +17,7 @@ use JustinHoltWeb\SpareChange\Models\Fund;
 use JustinHoltWeb\SpareChange\Plugin;
 use Twig\Markup;
 
+use function CraftCms\Cms\site_url;
 /**
  * `craft.spareChange` — the Twig API.
  *
@@ -157,7 +158,7 @@ class SpareChangeVariable
     /** Where the donor portal lives. */
     public function portalUrl(): string
     {
-        return \craft\helpers\UrlHelper::siteUrl(trim(Plugin::getInstance()->getSettings()->portalPath, '/'));
+        return site_url(trim(Plugin::getInstance()->getSettings()->portalPath, '/'));
     }
 
     /** The URL a supporter starts a fundraiser page under `$campaign` at (Pro). */
@@ -167,7 +168,7 @@ class SpareChangeVariable
             return null;
         }
 
-        return \craft\helpers\UrlHelper::siteUrl(trim(Plugin::getInstance()->getSettings()->fundraiserStartPath, '/') . '/' . $campaign->slug);
+        return site_url(trim(Plugin::getInstance()->getSettings()->fundraiserStartPath, '/') . '/' . $campaign->slug);
     }
 
     /**

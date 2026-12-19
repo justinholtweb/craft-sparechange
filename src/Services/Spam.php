@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
 use craft\db\Query;
-use craft\helpers\Db;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Plugin;
@@ -25,7 +24,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Spam extends Component
+class Spam
 {
     // Constants
     // =========================================================================
@@ -117,13 +116,13 @@ class Spam extends Component
         }
 
         $failures = (new Query())
-            ->from(['e' => Table::DONATION_EVENTS])
-            ->innerJoin(['d' => Table::DONATIONS], '[[d.id]] = [[e.donationId]]')
+            ->from(['e' => Tables::DONATION_EVENTS])
+            ->innerJoin(['d' => Tables::DONATIONS], '[[d.id]] = [[e.donationId]]')
             ->where([
                 'd.ipHash' => $ipHash,
                 'e.type' => EventType::PaymentFailed->value,
             ])
-            ->andWhere(['>=', 'e.dateCreated', Db::prepareDateForDb((new DateTime())->modify('-1 hour'))])
+            ->andWhere(['>=', 'e.dateCreated', Db::date((new DateTime())->modify('-1 hour'))])
             ->count();
 
         return (int)$failures >= $threshold;

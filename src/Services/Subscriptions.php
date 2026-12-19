@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use CraftCms\Cms\Support\Str;
 use craft\db\Query;
-use craft\helpers\Db;
-use craft\helpers\StringHelper;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use JustinHoltWeb\SpareChange\Models\Subscription;
 use JustinHoltWeb\SpareChange\Plugin;
@@ -22,7 +21,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Subscriptions extends Component
+class Subscriptions
 {
     // Public Methods
     // =========================================================================
@@ -35,10 +34,10 @@ class Subscriptions extends Component
     public function create(Subscription $subscription): Subscription
     {
         $subscription->reference = $subscription->reference !== '' ? $subscription->reference : self::newReference();
-        $subscription->uid ??= StringHelper::UUID();
+        $subscription->uid ??= (string) Str::uuid();
 
-        Db::insert(Table::SUBSCRIPTIONS, $this->columns($subscription) + ['uid' => $subscription->uid]);
-        $subscription->id = (int)Craft::$app->getDb()->getLastInsertID(Table::SUBSCRIPTIONS);
+        Db::insert(Tables::SUBSCRIPTIONS, $this->columns($subscription) + ['uid' => $subscription->uid]);
+        $subscription->id = (int)Craft::$app->getDb()->getLastInsertID(Tables::SUBSCRIPTIONS);
 
         return $subscription;
     }
@@ -46,7 +45,7 @@ class Subscriptions extends Component
     /** Writes the given columns only. */
     public function update(int $id, array $columns): int
     {
-        return Db::update(Table::SUBSCRIPTIONS, $columns, ['id' => $id]);
+        return Db::update(Tables::SUBSCRIPTIONS, $columns, ['id' => $id]);
     }
 
     public function getById(int $id): ?Subscription
@@ -82,7 +81,7 @@ class Subscriptions extends Component
 
     public function count(array $where = []): int
     {
-        return (int)(new Query())->from(Table::SUBSCRIPTIONS)->where($where)->count();
+        return (int)(new Query())->from(Tables::SUBSCRIPTIONS)->where($where)->count();
     }
 
     /**
@@ -126,7 +125,7 @@ class Subscriptions extends Component
 
     private function one(array $where): ?Subscription
     {
-        $row = (new Query())->from(Table::SUBSCRIPTIONS)->where($where)->one();
+        $row = (new Query())->from(Tables::SUBSCRIPTIONS)->where($where)->one();
 
         return $row ? new Subscription($row) : null;
     }
@@ -135,7 +134,7 @@ class Subscriptions extends Component
     private function all(array $where, int $limit = 100, int $offset = 0): array
     {
         $rows = (new Query())
-            ->from(Table::SUBSCRIPTIONS)
+            ->from(Tables::SUBSCRIPTIONS)
             ->where($where)
             ->orderBy(['dateCreated' => SORT_DESC, 'id' => SORT_DESC])
             ->limit($limit)
@@ -166,16 +165,16 @@ class Subscriptions extends Component
             'totalAmount' => $s->totalAmount,
             'renewalCount' => $s->renewalCount,
             'failureCount' => $s->failureCount,
-            'startedAt' => Db::prepareDateForDb($s->startedAt),
-            'lastPaymentAt' => Db::prepareDateForDb($s->lastPaymentAt),
-            'nextPaymentAt' => Db::prepareDateForDb($s->nextPaymentAt),
-            'cancelledAt' => Db::prepareDateForDb($s->cancelledAt),
+            'startedAt' => Db::date($s->startedAt),
+            'lastPaymentAt' => Db::date($s->lastPaymentAt),
+            'nextPaymentAt' => Db::date($s->nextPaymentAt),
+            'cancelledAt' => Db::date($s->cancelledAt),
         ];
     }
 
     /** Now, for the ledger's timestamps. */
     public static function now(): string
     {
-        return (string)Db::prepareDateForDb(new DateTime());
+        return (string)Db::date(new DateTime());
     }
 }

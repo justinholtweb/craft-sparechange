@@ -15,7 +15,7 @@ use Override;
  * amount or allow a custom one", "the maximum must be at least the minimum") go in `checks()`,
  * which runs after the rules on a full `validate()`.
  */
-abstract class Model extends Component
+abstract class Model
 {
     use NormalizesInput;
 

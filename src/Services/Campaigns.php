@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use CraftCms\Cms\Support\Str;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Facades\Fields;
+use CraftCms\Cms\Support\Facades\Elements;
 use craft\db\Query;
-use craft\helpers\Db;
+use JustinHoltWeb\SpareChange\Database\Db;
 use JustinHoltWeb\SpareChange\Elements\Campaign;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
@@ -19,7 +22,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Campaigns extends Component
+class Campaigns
 {
     // Constants
     // =========================================================================
@@ -45,7 +48,7 @@ class Campaigns extends Component
      */
     public function recomputeTotals(int $campaignId): void
     {
-        $parentId = (new Query())->select(['parentId'])->from(Table::CAMPAIGNS)->where(['id' => $campaignId])->scalar();
+        $parentId = (new Query())->select(['parentId'])->from(Tables::CAMPAIGNS)->where(['id' => $campaignId])->scalar();
 
         $this->recomputeOne($campaignId);
 
@@ -73,7 +76,7 @@ class Campaigns extends Component
     /** The campaign and its fundraiser pages. @return int[] */
     public function familyIds(int $campaignId): array
     {
-        $children = (new Query())->select(['id'])->from(Table::CAMPAIGNS)->where(['parentId' => $campaignId])->column();
+        $children = (new Query())->select(['id'])->from(Tables::CAMPAIGNS)->where(['parentId' => $campaignId])->column();
 
         return array_merge([$campaignId], array_map('intval', $children));
     }
@@ -104,10 +107,10 @@ class Campaigns extends Component
         $layout->type = Campaign::class;
 
         if (!$layout->uid) {
-            $layout->uid = Craft::$app->getFields()->getLayoutByType(Campaign::class)->uid ?? \craft\helpers\StringHelper::UUID();
+            $layout->uid = Fields::getLayoutByType(Campaign::class)->uid ?? (string) Str::uuid();
         }
 
-        Craft::$app->getProjectConfig()->set(self::CONFIG_FIELD_LAYOUT_KEY, [$layout->uid => $layout->getConfig()], 'Save the campaign field layout');
+        ProjectConfig::set(self::CONFIG_FIELD_LAYOUT_KEY, [$layout->uid => $layout->getConfig()], 'Save the campaign field layout');
 
         return true;
     }
@@ -126,16 +129,16 @@ class Campaigns extends Component
                 'count' => 'COUNT(*)',
                 'donors' => 'COUNT(DISTINCT [[donorId]])',
             ])
-            ->from(Table::DONATIONS)
+            ->from(Tables::DONATIONS)
             ->where($where)
             ->one();
 
-        Db::update(Table::CAMPAIGNS, [
+        Db::update(Tables::CAMPAIGNS, [
             'raisedAmount' => (int)($row['net'] ?? 0),
             'donationCount' => (int)($row['count'] ?? 0),
             'donorCount' => (int)($row['donors'] ?? 0),
         ], ['id' => $campaignId], [], false);
 
-        Craft::$app->getElements()->invalidateCachesForElementType(Campaign::class);
+        Elements::invalidateCachesForElementType(Campaign::class);
     }
 }

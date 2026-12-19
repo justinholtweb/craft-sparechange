@@ -33,6 +33,9 @@ use function CraftCms\Cms\t;
 #[Ruleset(DonorRules::class)]
 class Donor extends Element
 {
+    /** What a request may set. */
+    public const EDITABLE = ['email', 'firstName', 'lastName', 'phone', 'address'];
+
     public ?int $userId = null;
 
     public ?string $email = null;
@@ -270,6 +273,23 @@ class Donor extends Element
     public function canDuplicate(User $user): bool
     {
         return false;
+    }
+
+    /**
+     * What a request may set on a donor: the contact details. Craft 5's `safe` rules did this;
+     * Craft 6's editor sets every posted attribute, so without it a post could link a user, fake
+     * lifetime totals or clear an anonymization. An anonymized donor takes no edits at all.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    #[Override]
+    public function setAttributesFromRequest(array $values): void
+    {
+        if ($this->anonymizedAt !== null) {
+            return;
+        }
+
+        parent::setAttributesFromRequest(array_intersect_key($values, array_flip(self::EDITABLE)));
     }
 
     #[Override]

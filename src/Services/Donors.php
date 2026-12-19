@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\UniqueConstraintViolationException;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\Support\Facades\Elements;
 use craft\db\Query;
 use craft\elements\User;
 use craft\events\DeleteElementEvent;
 use craft\events\ElementEvent;
-use craft\helpers\Db;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Elements\Donor;
@@ -37,7 +40,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Donors extends Component
+class Donors
 {
     // Public Methods
     // =========================================================================
@@ -85,10 +88,10 @@ class Donors extends Component
             $donor->setAddress($donation->getAddress());
 
             try {
-                if (!Craft::$app->getElements()->saveElement($donor)) {
+                if (!Elements::saveElement($donor)) {
                     $donor = null;
                 }
-            } catch (\yii\db\IntegrityException) {
+            } catch (UniqueConstraintViolationException) {
                 // Created by a concurrent payment from the same person.
                 $donor = null;
             }
@@ -96,7 +99,7 @@ class Donors extends Component
             $donor ??= $this->getDonorByEmail($email);
 
             if ($donor === null) {
-                Craft::warning("Could not create a donor for donation {$donation->reference}.", 'spare-change');
+                Log::warning("Could not create a donor for donation {$donation->reference}.");
 
                 return null;
             }
@@ -116,17 +119,17 @@ class Donors extends Component
             }
 
             if ($changed) {
-                Craft::$app->getElements()->saveElement($donor, false);
+                Elements::saveElement($donor, false);
             }
         }
 
         $this->linkUserIfVerified($donor, $donation->userId);
 
-        Db::update(Table::DONATIONS, ['donorId' => $donor->id], ['id' => $donation->id], [], false);
+        Db::update(Tables::DONATIONS, ['donorId' => $donor->id], ['id' => $donation->id], [], false);
         $donation->donorId = $donor->id;
 
         if ($donation->giftAid && $donor->giftAidDeclaredAt === null) {
-            Db::update(Table::DONORS, ['giftAidDeclaredAt' => Db::prepareDateForDb(new DateTime())], ['id' => $donor->id], [], false);
+            Db::update(Tables::DONORS, ['giftAidDeclaredAt' => Db::date(new DateTime())], ['id' => $donor->id], [], false);
         }
 
         return $donor;
@@ -142,13 +145,13 @@ class Donors extends Component
             return;
         }
 
-        $user = Craft::$app->getUsers()->getUserById($userId);
+        $user = Users::getUserById($userId);
 
         if ($user === null || Donor::normalizeEmail($user->email) !== $donor->emailNormalized) {
             return;
         }
 
-        Db::update(Table::DONORS, ['userId' => $user->id], ['id' => $donor->id, 'userId' => null], [], false);
+        Db::update(Tables::DONORS, ['userId' => $user->id], ['id' => $donor->id, 'userId' => null], [], false);
         $donor->userId = $user->id;
     }
 
@@ -164,11 +167,11 @@ class Donors extends Component
                 'first' => 'MIN([[paidAt]])',
                 'last' => 'MAX([[paidAt]])',
             ])
-            ->from(Table::DONATIONS)
+            ->from(Tables::DONATIONS)
             ->where(['donorId' => $donorId, 'testMode' => false, 'paymentStatus' => DonationStatus::countingValues()])
             ->one();
 
-        Db::update(Table::DONORS, [
+        Db::update(Tables::DONORS, [
             'lifetimeAmount' => (int)($row['net'] ?? 0),
             'donationCount' => (int)($row['count'] ?? 0),
             'firstDonationAt' => $row['first'] ?? null,
@@ -203,12 +206,12 @@ class Donors extends Component
             return;
         }
 
-        $now = Db::prepareDateForDb(new DateTime());
+        $now = Db::date(new DateTime());
         $db = Craft::$app->getDb();
         $transaction = $db->beginTransaction();
 
         try {
-            Db::update(Table::DONORS, [
+            Db::update(Tables::DONORS, [
                 'userId' => null,
                 'email' => null,
                 'emailNormalized' => null,
@@ -221,7 +224,7 @@ class Donors extends Component
                 'anonymizedAt' => $now,
             ], ['id' => $donor->id], [], false);
 
-            Db::update(Table::DONATIONS, [
+            Db::update(Tables::DONATIONS, [
                 'firstName' => null,
                 'lastName' => null,
                 'email' => null,
@@ -236,7 +239,7 @@ class Donors extends Component
                 'anonymizedAt' => $now,
             ], ['donorId' => $donor->id], [], false);
 
-            Db::delete(Table::PORTAL_TOKENS, ['donorId' => $donor->id]);
+            Db::delete(Tables::PORTAL_TOKENS, ['donorId' => $donor->id]);
 
             $transaction->commit();
         } catch (\Throwable $e) {
@@ -255,7 +258,7 @@ class Donors extends Component
             $search->indexElementAttributes($donation);
         }
 
-        Craft::info("Donor {$donor->id} anonymized.", 'spare-change');
+        Log::info("Donor {$donor->id} anonymized.");
     }
 
     /**
@@ -277,7 +280,7 @@ class Donors extends Component
         foreach (Donor::find()->userId($user->id)->all() as $donor) {
             if ($settings->onUserDelete === Settings::ON_USER_DELETE_DETACH) {
                 if ($hard) {
-                    Db::update(Table::DONORS, ['userId' => null], ['id' => $donor->id], [], false);
+                    Db::update(Tables::DONORS, ['userId' => null], ['id' => $donor->id], [], false);
                 }
 
                 continue;
@@ -286,7 +289,7 @@ class Donors extends Component
             if ($hard) {
                 $this->anonymize($donor);
             } else {
-                Db::update(Table::DONORS, ['erasureRequestedAt' => Db::prepareDateForDb(new DateTime())], ['id' => $donor->id], [], false);
+                Db::update(Tables::DONORS, ['erasureRequestedAt' => Db::date(new DateTime())], ['id' => $donor->id], [], false);
             }
         }
     }
@@ -297,7 +300,7 @@ class Donors extends Component
         $user = $event->element;
 
         if ($user instanceof User && $user->id !== null) {
-            Db::update(Table::DONORS, ['erasureRequestedAt' => null], ['userId' => $user->id], [], false);
+            Db::update(Tables::DONORS, ['erasureRequestedAt' => null], ['userId' => $user->id], [], false);
         }
     }
 

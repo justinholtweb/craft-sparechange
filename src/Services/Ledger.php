@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
-use craft\elements\User;
-use craft\helpers\Db;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Facades\Search;
+use CraftCms\Cms\User\Elements\User;
 use DateTime;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB as LaravelDb;
+use Illuminate\Support\Facades\Log;
+use JustinHoltWeb\SpareChange\Database\Db;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
 use JustinHoltWeb\SpareChange\Enums\EventType;
 use JustinHoltWeb\SpareChange\Enums\SubscriptionStatus;
-use JustinHoltWeb\SpareChange\Events\DonationEvent;
+use JustinHoltWeb\SpareChange\Events\DonationFailed;
+use JustinHoltWeb\SpareChange\Events\DonationPaid;
+use JustinHoltWeb\SpareChange\Events\DonationRefunded;
+use JustinHoltWeb\SpareChange\Helpers\Money;
+use RuntimeException;
+use Throwable;
 use JustinHoltWeb\SpareChange\Models\GatewayEvent;
 use JustinHoltWeb\SpareChange\Models\Subscription;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
-use yii\db\IntegrityException;
 
 use function CraftCms\Cms\t;
 
@@ -33,10 +42,9 @@ use function CraftCms\Cms\t;
  *
  * Every call returns an outcome (`applied`, `duplicate`, `ignored`, `review`) for the webhook log.
  *
- * @author Justin Holt
- * @since 5.0.0
+ * After a change it dispatches {@see DonationPaid}, {@see DonationRefunded} or {@see DonationFailed}.
  */
-class Ledger extends Component
+class Ledger
 {
     // Constants
     // =========================================================================
@@ -45,13 +53,6 @@ class Ledger extends Component
     public const OUTCOME_DUPLICATE = 'duplicate';
     public const OUTCOME_IGNORED = 'ignored';
     public const OUTCOME_REVIEW = 'review';
-
-    /** @event DonationEvent After a donation is marked paid (first payments and renewals). */
-    public const EVENT_AFTER_PAY = 'afterPay';
-    /** @event DonationEvent After a refund is recorded. */
-    public const EVENT_AFTER_REFUND = 'afterRefund';
-    /** @event DonationEvent After a payment fails. */
-    public const EVENT_AFTER_FAIL = 'afterFail';
 
     // Public Methods
     // =========================================================================
@@ -101,7 +102,7 @@ class Ledger extends Component
      * Refunds through the gateway (or, for offline gifts, records staff's refund) and applies the
      * gateway's answer.
      *
-     * @throws \Throwable when the gateway refuses
+     * @throws Throwable when the gateway refuses
      */
     public function refund(Donation $donation, ?int $amount, ?User $user): string
     {
@@ -114,7 +115,7 @@ class Ledger extends Component
         $gateway = Plugin::getInstance()->gateways->getGatewayByHandle($donation->gateway);
 
         if ($gateway === null || $donation->gateway === 'commerce') {
-            throw new \RuntimeException(t('Refund Commerce donations from the order.', category: 'spare-change'));
+            throw new RuntimeException(t('Refund Commerce donations from the order.', category: 'spare-change'));
         }
 
         if ($gateway->isOffline()) {
@@ -142,15 +143,13 @@ class Ledger extends Component
      */
     public function abandonStale(int $hours): int
     {
-        $cutoff = Db::prepareDateForDb((new DateTime())->modify("-$hours hours"));
+        $cutoff = Db::date((new DateTime())->modify("-$hours hours"));
 
-        return Db::update(Table::DONATIONS, ['paymentStatus' => DonationStatus::Abandoned->value], [
-            'and',
-            ['paymentStatus' => DonationStatus::Pending->value],
-            ['<', 'dateCreated', $cutoff],
+        return Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Abandoned->value], static fn (Builder $q) => $q
+            ->where('paymentStatus', DonationStatus::Pending->value)
+            ->where('dateCreated', '<', $cutoff)
             // An offline pledge is pending by design until staff record the money.
-            ['not', ['gateway' => 'offline']],
-        ]);
+            ->where('gateway', '!=', 'offline'));
     }
 
     /**
@@ -187,7 +186,7 @@ class Ledger extends Component
     /** Appends to a donation's timeline. */
     public function log(int $donationId, string $type, ?string $from, ?string $to, string $source, ?int $webhookId = null, ?int $userId = null, ?int $amount = null, ?string $note = null): void
     {
-        Db::insert(Table::DONATION_EVENTS, [
+        Db::insert(Tables::DONATION_EVENTS, [
             'donationId' => $donationId,
             'type' => $type,
             'fromStatus' => $from,
@@ -205,10 +204,11 @@ class Ledger extends Component
      */
     public function getTimeline(int $donationId): array
     {
-        return (new \craft\db\Query())
-            ->from(Table::DONATION_EVENTS)
-            ->where(['donationId' => $donationId])
-            ->orderBy(['id' => SORT_ASC])
+        return LaravelDb::table(Tables::DONATION_EVENTS)
+            ->where('donationId', $donationId)
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (object $row) => (array) $row)
             ->all();
     }
 
@@ -234,7 +234,7 @@ class Ledger extends Component
             return self::OUTCOME_IGNORED;
         }
 
-        $rows = Db::update(Table::DONATIONS, array_filter([
+        $rows = Db::update(Tables::DONATIONS, array_filter([
             'paymentStatus' => DonationStatus::Processing->value,
             'transactionRef' => $donation->transactionRef === null ? $event->transactionRef : null,
         ]), ['id' => $donation->id, 'paymentStatus' => DonationStatus::Pending->value]);
@@ -279,7 +279,7 @@ class Ledger extends Component
         }
 
         if ($event->type === EventType::DisputeOpened) {
-            $rows = Db::update(Table::DONATIONS, [
+            $rows = Db::update(Tables::DONATIONS, [
                 'paymentStatus' => DonationStatus::Disputed->value,
                 'needsReview' => true,
                 'reviewNote' => t('The donor’s bank opened a dispute: {reason}', ['reason' => $event->message ?: '—'], category: 'spare-change'),
@@ -298,13 +298,13 @@ class Ledger extends Component
 
         if ($event->message === 'won') {
             $to = $donation->refundedAmount > 0 ? DonationStatus::PartiallyRefunded->value : DonationStatus::Paid->value;
-            $rows = Db::update(Table::DONATIONS, ['paymentStatus' => $to], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Disputed->value]);
+            $rows = Db::update(Tables::DONATIONS, ['paymentStatus' => $to], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Disputed->value]);
         } else {
             $to = DonationStatus::Refunded->value;
-            $rows = Db::update(Table::DONATIONS, [
+            $rows = Db::update(Tables::DONATIONS, [
                 'paymentStatus' => $to,
                 'refundedAmount' => $donation->totalAmount,
-                'refundedAt' => Db::prepareDateForDb(new DateTime()),
+                'refundedAt' => Db::date(new DateTime()),
             ], ['id' => $donation->id, 'paymentStatus' => DonationStatus::Disputed->value]);
         }
 
@@ -354,10 +354,10 @@ class Ledger extends Component
         $renewal = $this->buildRenewal($subscription, $initial, $event);
 
         try {
-            if (!Craft::$app->getElements()->saveElement($renewal, false)) {
-                throw new \RuntimeException('Could not save the renewal donation.');
+            if (!Elements::saveElement($renewal, false)) {
+                throw new RuntimeException('Could not save the renewal donation.');
             }
-        } catch (IntegrityException) {
+        } catch (UniqueConstraintViolationException) {
             // Inserted by a concurrent delivery of the same payment: the unique index did its job.
             return self::OUTCOME_DUPLICATE;
         }
@@ -388,7 +388,7 @@ class Ledger extends Component
         }
 
         Plugin::getInstance()->subscriptions->update((int)$subscription->id, [
-            'failureCount' => new \yii\db\Expression('[[failureCount]] + 1'),
+            'failureCount' => LaravelDb::raw(LaravelDb::getQueryGrammar()->wrap('failureCount').' + 1'),
         ]);
 
         if ($subscription->status === SubscriptionStatus::Active->value) {
@@ -423,16 +423,16 @@ class Ledger extends Component
         $columns = ['status' => $status->value];
 
         if ($event->nextPaymentAt !== null) {
-            $columns['nextPaymentAt'] = Db::prepareDateForDb($event->nextPaymentAt);
+            $columns['nextPaymentAt'] = Db::date($event->nextPaymentAt);
         }
 
         if ($status->isFinal()) {
-            $columns['cancelledAt'] = Db::prepareDateForDb($event->occurredAt ?? new DateTime());
+            $columns['cancelledAt'] = Db::date($event->occurredAt ?? new DateTime());
             $columns['nextPaymentAt'] = null;
         }
 
         if ($status === SubscriptionStatus::Active && $subscription->startedAt === null) {
-            $columns['startedAt'] = Db::prepareDateForDb($event->occurredAt ?? new DateTime());
+            $columns['startedAt'] = Db::date($event->occurredAt ?? new DateTime());
         }
 
         Plugin::getInstance()->subscriptions->update((int)$subscription->id, $columns);
@@ -493,13 +493,12 @@ class Ledger extends Component
         $receipts = Plugin::getInstance()->receipts;
         $receipts->ensureCounter($receipts->scopeFor($donation->testMode, $paidAt));
 
-        $db = Craft::$app->getDb();
-        $transaction = $db->beginTransaction();
+        LaravelDb::beginTransaction();
 
         try {
             $columns = [
                 'paymentStatus' => DonationStatus::Paid->value,
-                'paidAt' => Db::prepareDateForDb($paidAt),
+                'paidAt' => Db::date($paidAt),
             ];
 
             if ($event->transactionRef !== null && $event->transactionRef !== '' && $donation->transactionRef === null) {
@@ -510,32 +509,32 @@ class Ledger extends Component
                 $columns['paymentRef'] = $event->paymentRef;
             }
 
-            $rows = Db::update(Table::DONATIONS, $columns, [
+            $rows = Db::update(Tables::DONATIONS, $columns, [
                 'id' => $donation->id,
                 'paymentStatus' => DonationStatus::payableValues(),
             ]);
 
             if ($rows !== 1) {
-                $transaction->rollBack();
+                LaravelDb::rollBack();
 
                 return self::OUTCOME_DUPLICATE;
             }
 
             $number = $receipts->nextNumber($donation->testMode, $paidAt);
-            Db::update(Table::DONATIONS, [
+            Db::update(Tables::DONATIONS, [
                 'receiptNumber' => $number,
-                'receiptIssuedAt' => Db::prepareDateForDb(new DateTime()),
+                'receiptIssuedAt' => Db::date(new DateTime()),
             ], ['id' => $donation->id, 'receiptNumber' => null]);
 
             $this->log($donation->id, $event->type->value, $donation->paymentStatus, DonationStatus::Paid->value, $event->source, $event->webhookId, $user?->id, $event->amount, $event->message);
-            $transaction->commit();
-        } catch (IntegrityException $e) {
-            $transaction->rollBack();
+            LaravelDb::commit();
+        } catch (UniqueConstraintViolationException $e) {
+            LaravelDb::rollBack();
             $this->flagReview($donation, t('The gateway’s transaction {ref} is already recorded on another donation.', ['ref' => (string)$event->transactionRef], category: 'spare-change'), $event);
 
             return self::OUTCOME_REVIEW;
-        } catch (\Throwable $e) {
-            $transaction->rollBack();
+        } catch (Throwable $e) {
+            LaravelDb::rollBack();
             throw $e;
         }
 
@@ -550,35 +549,29 @@ class Ledger extends Component
 
             if ($donor->getGatewayRef($key) === null) {
                 $donor->setGatewayRef($key, $event->customerRef);
-                Craft::$app->getElements()->saveElement($donor, false);
+                Elements::saveElement($donor, false);
             }
         }
 
         if ($fresh->subscriptionId !== null && $donor !== null) {
-            Db::update(Table::SUBSCRIPTIONS, ['donorId' => $donor->id], ['id' => $fresh->subscriptionId, 'donorId' => null], [], false);
+            Db::update(Tables::SUBSCRIPTIONS, ['donorId' => $donor->id], ['id' => $fresh->subscriptionId, 'donorId' => null], false);
         }
 
         $this->recompute($fresh);
 
         // Refresh the search keywords: the receipt number and transaction id are searchable.
-        Craft::$app->getSearch()->indexElementAttributes($fresh);
+        Search::indexElementAttributes($fresh);
 
         $plugin->notifications->donationPaid($fresh);
 
-        if ($this->hasEventHandlers(self::EVENT_AFTER_PAY)) {
-            $this->trigger(self::EVENT_AFTER_PAY, new DonationEvent([
-                'donation' => $fresh,
-                'fromStatus' => $fromStatus,
-                'gatewayEvent' => $event,
-            ]));
-        }
+        event(new DonationPaid($fresh, $fromStatus, $event));
 
         return self::OUTCOME_APPLIED;
     }
 
     private function markFailed(Donation $donation, GatewayEvent $event): string
     {
-        $rows = Db::update(Table::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], [
+        $rows = Db::update(Tables::DONATIONS, ['paymentStatus' => DonationStatus::Failed->value], [
             'id' => $donation->id,
             'paymentStatus' => [DonationStatus::Pending->value, DonationStatus::Processing->value],
         ]);
@@ -589,9 +582,7 @@ class Ledger extends Component
 
         $this->log($donation->id, EventType::PaymentFailed->value, $donation->paymentStatus, DonationStatus::Failed->value, $event->source, $event->webhookId, null, $event->amount, $event->message);
 
-        if ($this->hasEventHandlers(self::EVENT_AFTER_FAIL)) {
-            $this->trigger(self::EVENT_AFTER_FAIL, new DonationEvent(['donation' => $donation, 'fromStatus' => $donation->paymentStatus, 'gatewayEvent' => $event]));
-        }
+        event(new DonationFailed($donation, $donation->paymentStatus, $event));
 
         return self::OUTCOME_APPLIED;
     }
@@ -626,15 +617,11 @@ class Ledger extends Component
 
         $to = $cumulative >= $donation->totalAmount ? DonationStatus::Refunded : DonationStatus::PartiallyRefunded;
 
-        $rows = Db::update(Table::DONATIONS, [
+        $rows = Db::update(Tables::DONATIONS, [
             'refundedAmount' => $cumulative,
             'paymentStatus' => $donation->paymentStatus === DonationStatus::Disputed->value ? DonationStatus::Disputed->value : $to->value,
-            'refundedAt' => Db::prepareDateForDb($event->occurredAt ?? new DateTime()),
-        ], [
-            'and',
-            ['id' => $donation->id],
-            ['<', 'refundedAmount', $cumulative],
-        ]);
+            'refundedAt' => Db::date($event->occurredAt ?? new DateTime()),
+        ], static fn (Builder $q) => $q->where('id', $donation->id)->where('refundedAmount', '<', $cumulative));
 
         if ($rows !== 1) {
             return self::OUTCOME_DUPLICATE;
@@ -643,9 +630,7 @@ class Ledger extends Component
         $this->log($donation->id, EventType::Refunded->value, $donation->paymentStatus, $to->value, $event->source, $event->webhookId, $user?->id, $cumulative - $donation->refundedAmount);
         $this->recompute($donation);
 
-        if ($this->hasEventHandlers(self::EVENT_AFTER_REFUND)) {
-            $this->trigger(self::EVENT_AFTER_REFUND, new DonationEvent(['donation' => $donation, 'fromStatus' => $donation->paymentStatus, 'gatewayEvent' => $event]));
-        }
+        event(new DonationRefunded($donation, $donation->paymentStatus, $event));
 
         return self::OUTCOME_APPLIED;
     }
@@ -660,14 +645,14 @@ class Ledger extends Component
             return true;
         }
 
-        Craft::warning("Ignored a {$event->type->value} event for donation {$donation->reference}: test/live mode mismatch.", 'spare-change');
+        Log::warning("Spare Change ignored a {$event->type->value} event for donation {$donation->reference}: test/live mode mismatch.");
 
         return false;
     }
 
     private function flagReview(Donation $donation, string $note, GatewayEvent $event): void
     {
-        Db::update(Table::DONATIONS, ['needsReview' => true, 'reviewNote' => mb_substr($note, 0, 2000)], ['id' => $donation->id]);
+        Db::update(Tables::DONATIONS, ['needsReview' => true, 'reviewNote' => mb_substr($note, 0, 2000)], ['id' => $donation->id]);
         $this->log($donation->id, 'review', $donation->paymentStatus, $donation->paymentStatus, $event->source, $event->webhookId, null, $event->amount, $note);
     }
 
@@ -675,7 +660,7 @@ class Ledger extends Component
     {
         $plugin = Plugin::getInstance();
 
-        $donorId = $donation->donorId ?? (int)((new \craft\db\Query())->select(['donorId'])->from(Table::DONATIONS)->where(['id' => $donation->id])->scalar() ?: 0);
+        $donorId = $donation->donorId ?? (int) (LaravelDb::table(Tables::DONATIONS)->where('id', $donation->id)->value('donorId') ?: 0);
 
         if ($donorId) {
             $plugin->donors->recomputeTotals((int)$donorId);
@@ -721,7 +706,7 @@ class Ledger extends Component
 
         try {
             $rows = Plugin::getInstance()->subscriptions->update((int)$subscription->id, ['gatewaySubscriptionRef' => $event->subscriptionRef]);
-        } catch (IntegrityException) {
+        } catch (UniqueConstraintViolationException) {
             return false;
         }
 
@@ -735,18 +720,18 @@ class Ledger extends Component
         $renewals = (int)Donation::find()->subscriptionId($subscription->id)->isRenewal()->paid()->count();
         $columns = [
             'renewalCount' => $renewals,
-            'lastPaymentAt' => Db::prepareDateForDb($event->occurredAt ?? new DateTime()),
+            'lastPaymentAt' => Db::date($event->occurredAt ?? new DateTime()),
         ];
 
         if ($event->nextPaymentAt !== null) {
-            $columns['nextPaymentAt'] = Db::prepareDateForDb($event->nextPaymentAt);
+            $columns['nextPaymentAt'] = Db::date($event->nextPaymentAt);
         }
 
         $current = Plugin::getInstance()->subscriptions->getById((int)$subscription->id);
 
         if ($current !== null && !$current->getSubscriptionStatus()->isFinal()) {
             $columns['status'] = SubscriptionStatus::Active->value;
-            $columns['startedAt'] = $current->startedAt !== null ? Db::prepareDateForDb($current->startedAt) : $columns['lastPaymentAt'];
+            $columns['startedAt'] = $current->startedAt !== null ? Db::date($current->startedAt) : $columns['lastPaymentAt'];
         }
 
         Plugin::getInstance()->subscriptions->update((int)$subscription->id, $columns);
@@ -782,7 +767,7 @@ class Ledger extends Component
             'feeAmount' => $matches ? $subscription->feeAmount : 0,
             'totalAmount' => $charged,
             'baseCurrency' => $settings->getBaseCurrency(),
-            'baseAmount' => \JustinHoltWeb\SpareChange\Helpers\Money::convert($amount, $currency, $settings->getBaseCurrency(), $rate),
+            'baseAmount' => Money::convert($amount, $currency, $settings->getBaseCurrency(), $rate),
             'exchangeRate' => $rate,
             'transactionRef' => $event->transactionRef,
             'paymentRef' => $event->paymentRef,
@@ -795,7 +780,7 @@ class Ledger extends Component
             'userId' => $initial?->userId,
             'needsReview' => !$matches,
             'reviewNote' => $matches ? null : t('The gateway charged {amount} for a recurring gift of {expected}.', [
-                'amount' => \JustinHoltWeb\SpareChange\Helpers\Money::format($charged, $currency),
+                'amount' => Money::format($charged, $currency),
                 'expected' => $subscription->getTotalFormatted(),
             ], category: 'spare-change'),
         ]);

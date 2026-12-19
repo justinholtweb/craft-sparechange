@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
 use craft\db\Query;
-use craft\helpers\Db;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use DateTimeZone;
 use JustinHoltWeb\SpareChange\Enums\DonationStatus;
@@ -24,7 +23,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Reports extends Component
+class Reports
 {
     // Public Methods
     // =========================================================================
@@ -55,9 +54,9 @@ class Reports extends Component
         $count = (int)($row['count'] ?? 0);
 
         $newDonors = (int)(new Query())
-            ->from(Table::DONORS)
-            ->where(['>=', 'firstDonationAt', Db::prepareDateForDb($from)])
-            ->andWhere(['<', 'firstDonationAt', Db::prepareDateForDb($to)])
+            ->from(Tables::DONORS)
+            ->where(['>=', 'firstDonationAt', Db::date($from)])
+            ->andWhere(['<', 'firstDonationAt', Db::date($to)])
             ->count();
 
         return [
@@ -195,10 +194,10 @@ class Reports extends Component
     private function base(DateTime $from, DateTime $to): Query
     {
         return (new Query())
-            ->from(Table::DONATIONS)
+            ->from(Tables::DONATIONS)
             ->where(['testMode' => false])
-            ->andWhere(['>=', 'paidAt', Db::prepareDateForDb($from)])
-            ->andWhere(['<', 'paidAt', Db::prepareDateForDb($to)]);
+            ->andWhere(['>=', 'paidAt', Db::date($from)])
+            ->andWhere(['<', 'paidAt', Db::date($to)]);
     }
 
     /** @return int[] */

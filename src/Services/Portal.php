@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
 use craft\db\Query;
-use craft\helpers\Db;
-use craft\helpers\StringHelper;
-use craft\helpers\UrlHelper;
+use JustinHoltWeb\SpareChange\Database\Db;
 use DateTime;
 use JustinHoltWeb\SpareChange\Elements\Donor;
 use JustinHoltWeb\SpareChange\Plugin;
 use JustinHoltWeb\SpareChange\Database\Tables;
 
+use function CraftCms\Cms\site_url;
 /**
  * Who is looking at the donor portal (Pro).
  *
@@ -25,7 +23,7 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * @author Justin Holt
  * @since 5.0.0
  */
-class Portal extends Component
+class Portal
 {
     // Constants
     // =========================================================================
@@ -83,7 +81,7 @@ class Portal extends Component
 
         $cache->set($key, 1, 60);
         $token = $this->createToken($donor);
-        $link = UrlHelper::siteUrl(trim(Plugin::getInstance()->getSettings()->portalPath, '/'), [self::LINK_PARAM => $token]);
+        $link = site_url(trim(Plugin::getInstance()->getSettings()->portalPath, '/'), [self::LINK_PARAM => $token]);
 
         Plugin::getInstance()->notifications->portalLink($donor, $link);
     }
@@ -94,10 +92,10 @@ class Portal extends Component
         $token = StringHelper::randomString(40);
         $minutes = max(1, Plugin::getInstance()->getSettings()->portalLinkMinutes);
 
-        Db::insert(Table::PORTAL_TOKENS, [
+        Db::insert(Tables::PORTAL_TOKENS, [
             'donorId' => $donor->id,
             'tokenHash' => hash('sha256', $token),
-            'expiresAt' => Db::prepareDateForDb((new DateTime())->modify("+$minutes minutes")),
+            'expiresAt' => Db::date((new DateTime())->modify("+$minutes minutes")),
         ]);
 
         return $token;
@@ -113,14 +111,14 @@ class Portal extends Component
         }
 
         $hash = hash('sha256', $token);
-        $row = (new Query())->from(Table::PORTAL_TOKENS)->where(['tokenHash' => $hash, 'usedAt' => null])->one();
+        $row = (new Query())->from(Tables::PORTAL_TOKENS)->where(['tokenHash' => $hash, 'usedAt' => null])->one();
 
         if ($row === null || \craft\helpers\DateTimeHelper::toDateTime($row['expiresAt']) < new DateTime()) {
             return null;
         }
 
         // Spend it with a conditional update: of two simultaneous clicks, one wins.
-        $spent = Db::update(Table::PORTAL_TOKENS, ['usedAt' => Db::prepareDateForDb(new DateTime())], ['id' => $row['id'], 'usedAt' => null]);
+        $spent = Db::update(Tables::PORTAL_TOKENS, ['usedAt' => Db::date(new DateTime())], ['id' => $row['id'], 'usedAt' => null]);
 
         if ($spent !== 1) {
             return null;
@@ -143,10 +141,10 @@ class Portal extends Component
     /** Removes spent and expired tokens. */
     public function prune(): int
     {
-        return Db::delete(Table::PORTAL_TOKENS, [
+        return Db::delete(Tables::PORTAL_TOKENS, [
             'or',
             ['not', ['usedAt' => null]],
-            ['<', 'expiresAt', Db::prepareDateForDb(new DateTime())],
+            ['<', 'expiresAt', Db::date(new DateTime())],
         ]);
     }
 }

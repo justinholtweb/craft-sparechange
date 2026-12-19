@@ -612,13 +612,13 @@ class Campaign extends Element
     protected function metadata(): array
     {
         $metadata = [
-            t('Raised', category: 'spare-change') => $this->getRaised(),
+            t('Raised', category: 'spare-change') => e($this->getRaised()),
             t('Donations', category: 'spare-change') => (string) $this->donationCount,
             t('Donors', category: 'spare-change') => (string) $this->donorCount,
         ];
 
         if ($this->getGoal() > 0) {
-            $metadata[t('Goal', category: 'spare-change')] = $this->getGoalLabel().' ('.$this->getPercent(false).'%)';
+            $metadata[t('Goal', category: 'spare-change')] = e($this->getGoalLabel().' ('.$this->getPercent(false).'%)');
         }
 
         if (($parent = $this->getParent()) !== null) {
@@ -626,7 +626,7 @@ class Campaign extends Element
         }
 
         if (($owner = $this->getOwner()) !== null) {
-            $metadata[t('Fundraiser', category: 'spare-change')] = (string) $owner->getName();
+            $metadata[t('Fundraiser', category: 'spare-change')] = e((string) $owner->getName());
         }
 
         return $metadata;

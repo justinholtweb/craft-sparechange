@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace JustinHoltWeb\SpareChange\Services;
 
-use craft\base\Component;
-use craft\db\Query;
-use craft\helpers\Db;
-use craft\helpers\UrlHelper;
 use DateTime;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use JustinHoltWeb\SpareChange\Database\Db;
+use JustinHoltWeb\SpareChange\Database\Tables;
 use JustinHoltWeb\SpareChange\Elements\Donation;
 use JustinHoltWeb\SpareChange\Plugin;
-use JustinHoltWeb\SpareChange\Database\Tables;
+use JustinHoltWeb\SpareChange\Support\Signing;
+
+use function CraftCms\Cms\site_url;
 
 /**
  * Receipt numbers and the signed links donors reach their receipts by.
@@ -22,13 +24,11 @@ use JustinHoltWeb\SpareChange\Database\Tables;
  * payments, and because abandoned checkouts never draw one, the sequence has no gaps. Test-mode
  * donations draw from a separate `TEST-` sequence so they can't leave holes in the live one.
  *
- * **Links.** A receipt URL carries an HMAC of the reference keyed with the site's security key
- * (`?access=…`), so it can be emailed and bookmarked without an account and can't be guessed.
- *
- * @author Justin Holt
- * @since 5.0.0
+ * **Links.** A receipt URL carries an HMAC of the reference keyed with the app key (`?access=…`),
+ * so it can be emailed and bookmarked without an account and can't be guessed. Links signed by
+ * Spare Change 5 still open ({@see Signing}).
  */
-class Receipts extends Component
+class Receipts
 {
     // Constants
     // =========================================================================
@@ -53,13 +53,13 @@ class Receipts extends Component
      */
     public function ensureCounter(string $scope): void
     {
-        if ((new Query())->from(Table::RECEIPT_COUNTERS)->where(['scope' => $scope])->exists()) {
+        if (DB::table(Tables::RECEIPT_COUNTERS)->where('scope', $scope)->exists()) {
             return;
         }
 
         try {
-            Db::insert(Table::RECEIPT_COUNTERS, ['scope' => $scope, 'counter' => 0]);
-        } catch (\yii\db\IntegrityException) {
+            Db::insert(Tables::RECEIPT_COUNTERS, ['scope' => $scope, 'counter' => 0]);
+        } catch (UniqueConstraintViolationException) {
             // Another request created it.
         }
     }
@@ -71,13 +71,14 @@ class Receipts extends Component
     {
         $settings = Plugin::getInstance()->getSettings();
         $scope = $this->scopeFor($testMode, $paidAt);
-        $db = Craft::$app->getDb();
 
-        $db->createCommand()
-            ->update(Table::RECEIPT_COUNTERS, ['counter' => new \yii\db\Expression('[[counter]] + 1')], ['scope' => $scope])
-            ->execute();
+        // One UPDATE takes the row lock and increments; the read in the same transaction sees it.
+        DB::table(Tables::RECEIPT_COUNTERS)->where('scope', $scope)->update([
+            'counter' => DB::raw(DB::getQueryGrammar()->wrap('counter').' + 1'),
+            'dateUpdated' => Db::now(),
+        ]);
 
-        $number = (int)(new Query())->select(['counter'])->from(Table::RECEIPT_COUNTERS)->where(['scope' => $scope])->scalar($db);
+        $number = (int) DB::table(Tables::RECEIPT_COUNTERS)->where('scope', $scope)->value('counter');
 
         return ($testMode ? 'TEST-' : '')
             . $settings->receiptPrefix
@@ -88,20 +89,24 @@ class Receipts extends Component
     /** The HMAC that unlocks a donation's receipt page. */
     public function accessKey(string $reference): string
     {
-        return substr(hash_hmac('sha256', 'receipt:' . $reference, Craft::$app->getConfig()->getGeneral()->securityKey), 0, 32);
+        return Signing::sign('receipt:'.$reference);
     }
 
     public function verifyAccess(string $reference, mixed $key): bool
     {
-        return is_string($key) && $key !== '' && hash_equals($this->accessKey($reference), $key);
+        return Signing::verify('receipt:'.$reference, $key);
     }
 
-    /** The donor's thank-you / receipt page. */
+    /**
+     * The donor's thank-you / receipt page.
+     *
+     * @param  array<string, mixed>  $params
+     */
     public function receiptUrl(Donation $donation, array $params = []): string
     {
         $path = trim(Plugin::getInstance()->getSettings()->donationPath, '/') . '/' . $donation->reference;
 
-        return UrlHelper::siteUrl($path, [self::ACCESS_PARAM => $this->accessKey((string)$donation->reference)] + $params);
+        return site_url($path, [self::ACCESS_PARAM => $this->accessKey((string)$donation->reference)] + $params);
     }
 
     /** The print-ready receipt. */
