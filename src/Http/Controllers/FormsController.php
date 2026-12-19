@@ -224,7 +224,7 @@ class FormsController
 
             Heading::make('sc-options', t('Options', category: 'spare-change')),
             Field::make(t('Frequencies', category: 'spare-change'), Choice::make('frequencies')->options($frequencies)->multiple()->presentation(ChoicePresentation::Checkboxes))
-                ->instructions($isPro ? null : t('Recurring frequencies need Spare Change Pro; Lite offers one-time gifts.', category: 'spare-change')),
+                ->instructions($isPro || ! Plugin::$offerPro ? null : t('Recurring frequencies need Spare Change Pro; Lite offers one-time gifts.', category: 'spare-change')),
             Field::make(t('Default frequency', category: 'spare-change'), Choice::make('defaultFrequency')->options($frequencies)),
             Field::make(t('Payment methods', category: 'spare-change'), Choice::make('gateways')->options($gateways)->multiple()->presentation(ChoicePresentation::Checkboxes))
                 ->instructions(t('None ticked means every enabled one.', category: 'spare-change')),

@@ -26,6 +26,7 @@
         </table>
     </section>
 
+    {% if craft.spareChange.offersPro() %}
     <section class="sc-card">
         <h2>{{ isPro ? 'Spare Change Pro'|t('spare-change') : 'Spare Change Lite'|t('spare-change') }}</h2>
         <table class="sc-table">
@@ -37,6 +38,7 @@
             </tbody>
         </table>
     </section>
+    {% endif %}
 
     {% if overridden|length %}
         <section class="sc-card">

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Spare Change is sold as one edition, Lite, until Pro is approved in the Plugin Store. Pro's features are built but switched off, and the control panel no longer advertises an edition that can't be bought yet.
 - An accessibility pass against WCAG 2.2 AA, recorded in `ACCESSIBILITY.md`. On the donation form, each error is tied to its field, a summary links to each one and takes focus, required fields are marked, and the custom amount's limits are shown. Control borders and focus rings meet 3:1, and the chosen amount and frequency stay visible in forced-colours modes.
 - The donation form's script messages are translated.
 - Control panel tables have header rows, buttons in a row name what they act on, and report bars are labelled.

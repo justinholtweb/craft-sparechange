@@ -83,7 +83,7 @@ final class SettingsUi
                 Field::make(self::t('Offer Gift Aid on GBP donations'), Lightswitch::make('giftAidEnabled')),
                 Field::make(self::t('Declaration'), Textarea::make('giftAidDeclaration')->rows(4)),
             );
-        } else {
+        } elseif (Plugin::$offerPro) {
             $nodes[] = Callout::make('sc-edition', self::t('Recurring giving, fee recovery, tributes, funds, annual statements, the donor portal, fundraiser pages, reports, Gift Aid and other currencies come with Spare Change Pro.'));
         }
 
